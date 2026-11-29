@@ -13,3 +13,25 @@
 .ta-export-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .ta-export-filters label{min-width:0}.ta-export-filters input{box-sizing:border-box;width:100%;min-width:0;direction:ltr;text-align:left;appearance:none;-webkit-appearance:none}
 }
+/* أدوات التصدير مستقلة أسفل رأس الصفحة */
+.ta-header-refresh{flex:0 0 auto;border:1px solid #dce7dc;border-radius:10px;padding:10px 17px;background:#f3f7f1;color:#174c35;font:inherit;font-weight:700;cursor:pointer;min-height:42px}
+.ta-header-refresh:disabled{opacity:.5;cursor:not-allowed}
+.ta-export-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:16px clamp(16px,4vw,58px);padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.ta-export-toolbar>div:first-child{display:flex;flex-direction:column;gap:5px}
+.ta-export-toolbar strong{color:#174c35;font-size:15px}
+.ta-export-toolbar small{color:#68756c;font-size:12px}
+.ta-export-buttons{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ta-export-buttons button{min-width:150px;min-height:46px;padding:11px 20px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.ta-export-buttons .ta-export-excel{background:#174c35;color:#fff}
+.ta-export-buttons .ta-export-pdf{background:#fff;color:#174c35;border-color:#174c35}
+.ta-export-buttons button:disabled{opacity:.45;cursor:not-allowed}
+.ta-date input,.ta-export-filters input{direction:ltr!important;text-align:left!important;unicode-bidi:isolate; font-variant-numeric:tabular-nums}
+.ta-date input::-webkit-datetime-edit,.ta-export-filters input::-webkit-datetime-edit{direction:ltr;text-align:left}
+.ta-date input::-webkit-datetime-edit-fields-wrapper,.ta-export-filters input::-webkit-datetime-edit-fields-wrapper{direction:ltr}
+.ta-date-cell{direction:ltr!important;unicode-bidi:isolate;text-align:center!important;font-variant-numeric:tabular-nums}
+@media(max-width:650px){
+ .ta-export-toolbar{align-items:stretch;margin:12px;padding:14px;gap:13px}
+ .ta-export-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+ .ta-export-buttons button{min-width:0;width:100%;padding:10px 8px;font-size:13px}
+ .ta-header-refresh{justify-self:start}
+}
