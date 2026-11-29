@@ -116,6 +116,7 @@ export default function EducationalRecordsClient({profile}){
   const syncPending=async()=>{
    if(running||!navigator.onLine)return;
    running=true;
+   let syncedCount=0;
    try{
     // Recover operations left in "syncing" if the browser was closed mid-request.
     const interrupted=await listEducationalOperations(profile.id,"syncing");
@@ -129,6 +130,7 @@ export default function EducationalRecordsClient({profile}){
       const result=await response.json().catch(()=>({}));
       if(response.ok&&result.success===true){
        await acknowledgeEducationalOperations(profile.id,[item.operationId]);
+       syncedCount+=1;
        setNotice("تمت مزامنة سجل محفوظ محليًا بنجاح.");
       }else if(response.status===409||response.status===400||response.status===403){
        await updateEducationalOperationStatus(item.operationId,"needs_review",result.error||"تحتاج العملية إلى مراجعة.");
@@ -144,8 +146,9 @@ export default function EducationalRecordsClient({profile}){
       break;
      }
     }
-    const remaining=await listEducationalOperations(profile.id,"pending");
-    if(remaining.length===0)await reload();
+    // Refresh the server snapshot only after this sync cycle actually saved data.
+    // An empty queue must never trigger a recurring full-page data reload.
+    if(syncedCount>0)await reload();
    }finally{running=false}
   };
   window.addEventListener("online",syncPending);
@@ -208,6 +211,7 @@ export default function EducationalRecordsClient({profile}){
   const rows=(arr,cols)=>arr.map(x=>Object.fromEntries(cols.map(([k,label,fn])=>[label,fn?fn(x):x[k]??""])));
   const stats=scopedStudents.map(s=>{const a=attendance.filter(r=>r.student_id===s.id),m=memorization.filter(r=>r.student_id===s.id),scores=resultsFiltered.filter(r=>r.student_id===s.id);return {"الطالب":nameOf(s)||"اسم غير مضاف","الحضور":a.filter(r=>r.status==="present").length,"الغياب":a.filter(r=>r.status==="absent").length,"نسبة الحضور":a.length?Math.round(a.filter(r=>r.status==="present").length/a.length*100)+"%":"—","الحفظ والمراجعة":m.length,"متوسط الاختبارات":scores.length?Math.round(scores.reduce((n,r)=>n+Number(r.score||0),0)/scores.length*10)/10:"—","يحتاج متابعة":m.some(r=>r.verbal_rating==="needs_improvement")||Boolean(a.length&&a.filter(r=>r.status==="absent").length/a.length>=.3)?"نعم":"لا"}});
   return [
+   {name:"بيانات التقرير",rows:[{"البيان":"نوع الملف","القيمة":"تقرير شامل للسجلات التعليمية"},{"البيان":"الحلقات المشمولة","القيمة":classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"},{"البيان":"الطلاب المشمولون","القيمة":studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"},{"البيان":"من تاريخ","القيمة":from||"بداية السجلات"},{"البيان":"إلى تاريخ","القيمة":to||"حتى تاريخ التصدير"},{"البيان":"تاريخ إنشاء الملف","القيمة":today()}]},
    {name:"الملخص",rows:[{"المؤشر":"عدد الطلاب","القيمة":scopedStudents.length},{"المؤشر":"سجلات الحضور","القيمة":attendance.length},{"المؤشر":"الحضور","القيمة":attendance.filter(x=>x.status==="present").length},{"المؤشر":"الغياب","القيمة":attendance.filter(x=>x.status==="absent").length},{"المؤشر":"نسبة الحضور","القيمة":attendanceRate+"%"},{"المؤشر":"الحفظ والمراجعة","القيمة":memorization.length},{"المؤشر":"الاختبارات","القيمة":examsFiltered.length},{"المؤشر":"نتائج الاختبارات","القيمة":resultsFiltered.length},{"المؤشر":"متوسط الدرجات","القيمة":averageScore+"%"},{"المؤشر":"حالات تحتاج متابعة","القيمة":followUpStudents.length},{"المؤشر":"ملاحظات المعلمين","القيمة":notes.length}]},
    {name:"مؤشرات الطلاب",rows:stats},
    {name:"الطلاب",rows:rows(scopedStudents,[["id","معرّف الطالب"],["first_name","الاسم الأول"],["middle_name","الاسم الأوسط"],["last_name","اسم العائلة"],["birth_date","تاريخ الميلاد"],["gender","الجنس",x=>x.gender==="male"?"ذكر":x.gender==="female"?"أنثى":"غير محدد"]])},
@@ -235,18 +239,32 @@ export default function EducationalRecordsClient({profile}){
    const blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`تقرير-السجل-التعليمي-${today()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("تم إنشاء ملف Excel منسق بأوراق مستقلة وفلاتر وعناوين واضحة.");
   }catch(e){console.error("Excel export",e);setNotice("تعذر إنشاء ملف Excel.");}
  }
- function exportPdf(){
+ async function exportPdf(){
   try{
    const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
    const sheets=exportRows(),summary=sheets[0].rows;
-   const table=(title,rows)=>`<section><h2>${esc(title)}</h2>${rows.length?`<table><thead><tr>${Object.keys(rows[0]).map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`:'<p>لا توجد بيانات ضمن الفلاتر المحددة.</p>'}</section>`;
-   const popup=window.open("","_blank");if(!popup){setNotice("اسمح بالنوافذ المنبثقة لهذا الموقع لإعداد PDF.");return;}
-   const context=[`الحلقة: ${classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"}`,`الطالب: ${studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"}`,`الفترة: ${from||"من البداية"} — ${to||"حتى اليوم"}`,`تاريخ التصدير: ${today()}`];
-   popup.document.open();popup.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير السجل التعليمي</title><style>
-   @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,Tahoma,sans-serif;color:#202820;font-size:9px;line-height:1.6;direction:rtl}.cover{border-bottom:3px solid #42c82d;padding-bottom:12px;margin-bottom:14px}.brand{color:#42c82d;font-weight:bold}.cover h1{color:#174c35;font-size:23px;margin:5px 0}.meta{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:10px}.meta span,.summary div{background:#f1f6ef;border:1px solid #dce6d8;padding:6px}.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 18px}.summary b{display:block;color:#174c35;font-size:14px}section{margin-bottom:16px;break-inside:auto}h2{background:#174c35;color:white;padding:7px 9px;font-size:12px;break-after:avoid}table{width:100%;border-collapse:collapse;font-size:8px}thead{display:table-header-group}tr{break-inside:avoid}th,td{border:1px solid #dce6d8;padding:5px;text-align:right;vertical-align:top;overflow-wrap:anywhere}th{background:#eaf3e7;color:#174c35}tbody tr:nth-child(even){background:#f7faf5}.footer{text-align:center;border-top:1px solid #dce6d8;margin-top:16px;padding-top:7px;color:#68756c}@media screen{body{max-width:1100px;margin:20px auto;padding:20px}}</style></head><body>
-   <header class="cover"><div class="brand">مَنْظُومَة عَوْن الإدارية · مسجد التراحم</div><h1>تقرير السجل التعليمي</h1><p>الحضور والحفظ والمراجعة والاختبارات وملاحظات المعلمين</p><div class="meta">${context.map(x=>`<span>${esc(x)}</span>`).join("")}</div></header>
-   <div class="summary">${summary.map(r=>`<div>${esc(r["المؤشر"])}<b>${esc(r["القيمة"])}</b></div>`).join("")}</div>${sheets.slice(1).map(s=>table(s.name,s.rows)).join("")}<div class="footer">منظومة عَون الإدارية - مسجد التراحم</div><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),500));</script></body></html>`);popup.document.close();setNotice("تم تجهيز التقرير. من نافذة الطباعة اختر «حفظ كـ PDF».");
-  }catch(e){console.error("PDF export",e);setNotice("تعذر تجهيز ملف PDF.");}
+   const context=[
+    ["نوع التقرير","تقرير شامل للسجلات التعليمية"],
+    ["الحلقات",classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"],
+    ["الطلاب",studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"],
+    ["من تاريخ",from||"بداية السجلات"],["إلى تاريخ",to||"حتى تاريخ التصدير"],
+    ["تاريخ الإنشاء",today()]
+   ];
+   const table=(title,rows)=>`<section><h2>${esc(title)}</h2><table><thead><tr>${(rows.length?Object.keys(rows[0]):["البيان"]).map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join(""):`<tr><td>لا توجد بيانات ضمن النطاق المحدد</td></tr>`}</tbody></table></section>`;
+   const host=document.createElement("div");host.dir="rtl";host.style.cssText="position:fixed;left:-20000px;top:0;width:1400px;padding:44px;background:#fff;color:#202820;font-family:Arial,Tahoma,sans-serif;direction:rtl";
+   host.innerHTML=`<header style="border-bottom:5px solid #42c82d;padding-bottom:20px;margin-bottom:24px"><div style="color:#42c82d;font-weight:bold;font-size:17px">مَنْظُومَة عَوْن الإدارية · مسجد التراحم</div><h1 style="color:#174c35;font-size:30px;margin:10px 0">تقرير السجل التعليمي</h1><p style="font-size:15px;color:#65736a">ملف موحد للحضور والحفظ والمراجعة والاختبارات والنتائج وملاحظات المعلمين</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:18px">${context.map(([k,v])=>`<div style="padding:11px;background:#f1f6ef;border:1px solid #dce6d8;border-radius:7px"><small style="color:#68756c">${esc(k)}</small><div style="font-weight:bold;margin-top:5px">${esc(v)}</div></div>`).join("")}</div></header><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px">${summary.map(r=>`<div style="background:#f1f6ef;border:1px solid #dce6d8;padding:12px;border-radius:8px"><div style="font-size:12px;color:#68756c">${esc(r["المؤشر"])}</div><b style="display:block;color:#174c35;font-size:22px;margin-top:5px">${esc(r["القيمة"])}</b></div>`).join("")}</div>${sheets.slice(1).map(s=>table(s.name,s.rows)).join("")}<footer style="margin-top:24px;padding-top:12px;border-top:1px solid #dce6d8;text-align:center;color:#68756c">منظومة عَون الإدارية · مسجد التراحم · تاريخ الإنشاء ${today()}</footer>`;
+   document.body.appendChild(host);
+   try{
+    const [{default:html2canvas},{jsPDF}]=await Promise.all([import("html2canvas"),import("jspdf")]);
+    const canvas=await html2canvas(host,{scale:1.7,backgroundColor:"#ffffff",useCORS:true});
+    const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+    const pageW=297,pageH=210,margin=9,imgW=pageW-margin*2,imgH=canvas.height*imgW/canvas.width;
+    const image=canvas.toDataURL("image/jpeg",0.94);let offset=0,page=0;
+    while(offset<imgH){if(page++)pdf.addPage();pdf.addImage(image,"JPEG",margin,margin-offset,imgW,imgH);offset+=pageH-margin*2;}
+    pdf.save(`تقرير-السجل-التعليمي-${today()}.pdf`);
+    setNotice("تم إنشاء ملف PDF وتنزيله مباشرة.");
+   }finally{host.remove()}
+  }catch(error){console.error("PDF export",error);setNotice("تعذر إنشاء ملف PDF. حاول مرة أخرى.");}
  }
  const attendanceRate=attendance.length?Math.round(attendance.filter(x=>x.status==="present").length/attendance.length*100):0;
  const averageScore=resultsFiltered.length?Math.round((resultsFiltered.reduce((sum,row)=>sum+Number(row.score||0),0)/resultsFiltered.length)*10)/10:0;
