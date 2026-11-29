@@ -86,3 +86,17 @@
 .records-export-group .records-export-pdf{background:#fff;color:#174c35;border:1px solid #174c35}
 .records-export-group .records-export-pdf:hover{background:#edf6ea}
 @media(max-width:600px){.records-export-group{width:100%;display:grid;grid-template-columns:1fr 1fr}.records-export-group .records-export{width:100%;white-space:normal;padding:10px 8px}}
+
+/* اختيار حلقات كشف التحضير للتصدير */
+.records-prep-export{margin-top:22px;padding:18px;border:1px solid var(--records-line);border-radius:13px;background:#fbfdfb}
+.records-prep-export-heading,.records-prep-export-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.records-prep-export-heading>div{display:flex;flex-direction:column;gap:5px}
+.records-prep-export-heading strong{color:var(--records-green);font-size:14px}
+.records-prep-export-heading small,.records-prep-export-footer>span{color:var(--records-muted);font-size:12px;line-height:1.7}
+.records-prep-export-heading>button{flex:0 0 auto;min-height:38px;padding:8px 12px;border:1px solid #cfe0ca;border-radius:9px;background:#fff;color:var(--records-green);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.records-prep-class-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:16px 0}
+.records-prep-class-options label{display:flex;align-items:center;gap:9px;min-width:0;padding:11px 12px;border:1px solid #e2eae0;border-radius:9px;background:#fff;color:var(--records-text);font-size:13px;cursor:pointer}
+.records-prep-class-options input{width:17px;height:17px;flex:0 0 auto;accent-color:var(--records-green)}
+.records-prep-class-options span{overflow-wrap:anywhere}
+.records-prep-export-footer{padding-top:13px;border-top:1px solid #e8eee5}
+@media(max-width:650px){.records-prep-export{padding:13px}.records-prep-export-heading{align-items:flex-start;flex-direction:column}.records-prep-class-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.records-prep-class-options label{padding:10px 8px;font-size:12px}.records-prep-export-footer{align-items:stretch;flex-direction:column}.records-prep-export-footer .records-export-group{width:100%}}
