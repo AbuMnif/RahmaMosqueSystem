@@ -240,31 +240,20 @@ export default function EducationalRecordsClient({profile}){
   }catch(e){console.error("Excel export",e);setNotice("تعذر إنشاء ملف Excel.");}
  }
  async function exportPdf(){
+  let root=null;
   try{
    const esc=v=>String(v??"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-   const sheets=exportRows(),summary=sheets[0].rows;
-   const context=[
-    ["نوع التقرير","تقرير شامل للسجلات التعليمية"],
-    ["الحلقات",classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"],
-    ["الطلاب",studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"],
-    ["من تاريخ",from||"بداية السجلات"],["إلى تاريخ",to||"حتى تاريخ التصدير"],
-    ["تاريخ الإنشاء",today()]
-   ];
-   const table=(title,rows)=>`<section><h2>${esc(title)}</h2><table><thead><tr>${(rows.length?Object.keys(rows[0]):["البيان"]).map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.map(r=>`<tr>${Object.values(r).map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join(""):`<tr><td>لا توجد بيانات ضمن النطاق المحدد</td></tr>`}</tbody></table></section>`;
-   const host=document.createElement("div");host.dir="rtl";host.style.cssText="position:fixed;left:-20000px;top:0;width:1400px;padding:44px;background:#fff;color:#202820;font-family:Arial,Tahoma,sans-serif;direction:rtl";
-   host.innerHTML=`<header style="border-bottom:5px solid #42c82d;padding-bottom:20px;margin-bottom:24px"><div style="color:#42c82d;font-weight:bold;font-size:17px">مَنْظُومَة عَوْن الإدارية · مسجد التراحم</div><h1 style="color:#174c35;font-size:30px;margin:10px 0">تقرير السجل التعليمي</h1><p style="font-size:15px;color:#65736a">ملف موحد للحضور والحفظ والمراجعة والاختبارات والنتائج وملاحظات المعلمين</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:18px">${context.map(([k,v])=>`<div style="padding:11px;background:#f1f6ef;border:1px solid #dce6d8;border-radius:7px"><small style="color:#68756c">${esc(k)}</small><div style="font-weight:bold;margin-top:5px">${esc(v)}</div></div>`).join("")}</div></header><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:22px">${summary.map(r=>`<div style="background:#f1f6ef;border:1px solid #dce6d8;padding:12px;border-radius:8px"><div style="font-size:12px;color:#68756c">${esc(r["المؤشر"])}</div><b style="display:block;color:#174c35;font-size:22px;margin-top:5px">${esc(r["القيمة"])}</b></div>`).join("")}</div>${sheets.slice(1).map(s=>table(s.name,s.rows)).join("")}<footer style="margin-top:24px;padding-top:12px;border-top:1px solid #dce6d8;text-align:center;color:#68756c">منظومة عَون الإدارية · مسجد التراحم · تاريخ الإنشاء ${today()}</footer>`;
-   document.body.appendChild(host);
-   try{
-    const [{default:html2canvas},{jsPDF}]=await Promise.all([import("html2canvas"),import("jspdf")]);
-    const canvas=await html2canvas(host,{scale:1.7,backgroundColor:"#ffffff",useCORS:true});
-    const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
-    const pageW=297,pageH=210,margin=9,imgW=pageW-margin*2,imgH=canvas.height*imgW/canvas.width;
-    const image=canvas.toDataURL("image/jpeg",0.94);let offset=0,page=0;
-    while(offset<imgH){if(page++)pdf.addPage();pdf.addImage(image,"JPEG",margin,margin-offset,imgW,imgH);offset+=pageH-margin*2;}
-    pdf.save(`تقرير-السجل-التعليمي-${today()}.pdf`);
-    setNotice("تم إنشاء ملف PDF وتنزيله مباشرة.");
-   }finally{host.remove()}
-  }catch(error){console.error("PDF export",error);setNotice("تعذر إنشاء ملف PDF. حاول مرة أخرى.");}
+   const sheets=exportRows(),summary=sheets[1].rows,pages=[];
+   const head=(title,sub)=>`<header><b>منظومة عَون الإدارية · مسجد التراحم</b><h1>${esc(title)}</h1><p>${esc(sub)}</p></header>`;
+   const meta=[["الحلقات",classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"],["الطلاب",studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"],["من تاريخ",from||"بداية السجلات"],["إلى تاريخ",to||"حتى تاريخ التصدير"],["تاريخ الإنشاء",today()]];
+   pages.push(`<article class="p"><div>${head("تقرير السجل التعليمي","تقرير شامل وفق عوامل التصفية المحددة")}<div class="meta">${meta.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><h2>ملخص المؤشرات</h2><div class="stats">${summary.map(x=>`<div><small>${esc(x["المؤشر"])}</small><strong>${esc(x["القيمة"])}</strong></div>`).join("")}</div></div><footer>منظومة عَون الإدارية · مسجد التراحم</footer></article>`);
+   for(const sheet of sheets.slice(2)){const rows=sheet.rows||[],keys=rows.length?Object.keys(rows[0]):["البيان"],parts=rows.length?Array.from({length:Math.ceil(rows.length/12)},(_,i)=>rows.slice(i*12,(i+1)*12)):[[]];parts.forEach((part,i)=>pages.push(`<article class="p">${head(sheet.name+(parts.length>1?" · متابعة "+(i+1):""),"السجلات التفصيلية · إجمالي القسم: "+rows.length)}<table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${part.length?part.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k])}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${keys.length}">لا توجد بيانات ضمن النطاق المحدد</td></tr>`}</tbody></table><footer>منظومة عَون الإدارية · مسجد التراحم</footer></article>`))}
+   root=document.createElement("div");root.dir="rtl";root.style.cssText="position:fixed;left:-20000px;top:0;width:1100px";
+   root.innerHTML=`<style>.p{width:1100px;height:760px;box-sizing:border-box;padding:40px 46px;background:white;color:#202820;direction:rtl;font-family:Arial,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden}.p header{border-bottom:5px solid #42c82d;padding-bottom:18px;margin-bottom:20px}.p header b{font-size:19px;color:#279a25}.p h1{font-size:31px;color:#174c35;margin:10px 0 5px}.p header p{font-size:16px;color:#68756c;margin:0}.p .meta,.p .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}.p .meta div,.p .stats div{background:#f1f6ef;border:1px solid #dce6d8;border-radius:9px;padding:13px}.p small{display:block;color:#68756c;font-size:14px;margin-bottom:7px}.p .meta b,.p .stats strong{font-size:17px;color:#174c35}.p h2{font-size:22px;color:#174c35;margin:4px 0 12px}.p table{width:100%;border-collapse:collapse;font-size:15px}.p th{background:#174c35;color:white;padding:13px 11px;text-align:right;border:1px solid #174c35}.p td{padding:12px 11px;border:1px solid #dce5dc;text-align:right;line-height:1.45;overflow-wrap:anywhere}.p tbody tr:nth-child(even){background:#f5f8f3}.p footer{margin-top:auto;padding-top:12px;border-top:1px solid #dce6d8;text-align:center;color:#68756c;font-size:12px}</style>${pages.join("")}`;
+   document.body.appendChild(root);const [{default:html2canvas},{jsPDF}]=await Promise.all([import("html2canvas"),import("jspdf")]);const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true}),nodes=[...root.querySelectorAll(".p")];
+   for(let i=0;i<nodes.length;i++){const c=await html2canvas(nodes[i],{scale:1.8,backgroundColor:"#fff",useCORS:true,logging:false});if(i)pdf.addPage("a4","landscape");pdf.addImage(c.toDataURL("image/jpeg",.96),"JPEG",0,0,297,210,undefined,"FAST")}
+   pdf.save("تقرير-السجل-التعليمي-"+today()+".pdf");setNotice("تم إنشاء التقرير في "+nodes.length+" صفحات واضحة وتنزيله مباشرة.");
+  }catch(e){console.error("PDF export",e);setNotice("تعذر إنشاء ملف PDF. حاول مرة أخرى.")}finally{root?.remove()}
  }
  const attendanceRate=attendance.length?Math.round(attendance.filter(x=>x.status==="present").length/attendance.length*100):0;
  const averageScore=resultsFiltered.length?Math.round((resultsFiltered.reduce((sum,row)=>sum+Number(row.score||0),0)/resultsFiltered.length)*10)/10:0;
