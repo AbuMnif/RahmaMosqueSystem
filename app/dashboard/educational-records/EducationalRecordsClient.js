@@ -116,6 +116,7 @@ export default function EducationalRecordsClient({profile}){
   const syncPending=async()=>{
    if(running||!navigator.onLine)return;
    running=true;
+   let syncedCount=0;
    try{
     // Recover operations left in "syncing" if the browser was closed mid-request.
     const interrupted=await listEducationalOperations(profile.id,"syncing");
@@ -129,6 +130,7 @@ export default function EducationalRecordsClient({profile}){
       const result=await response.json().catch(()=>({}));
       if(response.ok&&result.success===true){
        await acknowledgeEducationalOperations(profile.id,[item.operationId]);
+       syncedCount+=1;
        setNotice("تمت مزامنة سجل محفوظ محليًا بنجاح.");
       }else if(response.status===409||response.status===400||response.status===403){
        await updateEducationalOperationStatus(item.operationId,"needs_review",result.error||"تحتاج العملية إلى مراجعة.");
@@ -144,8 +146,9 @@ export default function EducationalRecordsClient({profile}){
       break;
      }
     }
-    const remaining=await listEducationalOperations(profile.id,"pending");
-    if(remaining.length===0)await reload();
+    // Refresh the server snapshot only after this sync cycle actually saved data.
+    // An empty queue must never trigger a recurring full-page data reload.
+    if(syncedCount>0)await reload();
    }finally{running=false}
   };
   window.addEventListener("online",syncPending);
