@@ -27,14 +27,14 @@ export default function TeacherAttendanceClient({profile}){
  useEffect(()=>{load()},[load]);
  useEffect(()=>{M(Object.fromEntries(teachers.map(t=>[t.id,existing[t.id]?.status!=="absent"])));N(Object.fromEntries(teachers.map(t=>[t.id,existing[t.id]?.notes||""])))},[teachers,date,existing]);
  useEffect(()=>{
-  let active=true,running=false;const sync=async()=>{if(running||!navigator.onLine)return;running=true;try{
+  let active=true,running=false;const sync=async()=>{if(running||!navigator.onLine)return;running=true;let syncedCount=0;try{
    const interrupted=await listEducationalOperations(profile.id,"syncing");for(const x of interrupted.filter(x=>x.operation==="teacher_attendance"))await updateEducationalOperationStatus(x.operationId,"pending","استُعيدت العملية بعد إغلاق التطبيق.");
    const pending=await listEducationalOperations(profile.id,"pending");
    for(const x of pending.filter(x=>x.operation==="teacher_attendance")){await updateEducationalOperationStatus(x.operationId,"syncing");try{
     const res=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"teacher_attendance",payload:x.payload})}),j=await res.json().catch(()=>({}));
-    if(res.ok&&j.success)await acknowledgeEducationalOperations(profile.id,[x.operationId]);else if([400,403,404,409].includes(res.status))await updateEducationalOperationStatus(x.operationId,"needs_review",j.error);else{await updateEducationalOperationStatus(x.operationId,"pending",j.error);break}
+    if(res.ok&&j.success){await acknowledgeEducationalOperations(profile.id,[x.operationId]);syncedCount+=1}else if([400,403,404,409].includes(res.status))await updateEducationalOperationStatus(x.operationId,"needs_review",j.error);else{await updateEducationalOperationStatus(x.operationId,"pending",j.error);break}
    }catch(e){await updateEducationalOperationStatus(x.operationId,"pending",e.message);break}}
-   if(active){await refreshQueue();if(navigator.onLine)await load()}
+   if(active){await refreshQueue();if(navigator.onLine&&syncedCount>0)await load()}
   }finally{running=false}};window.addEventListener("online",sync);const timer=setInterval(sync,20000);return()=>{active=false;window.removeEventListener("online",sync);clearInterval(timer)}
  },[profile.id,load,refreshQueue]);
  async function save(){
