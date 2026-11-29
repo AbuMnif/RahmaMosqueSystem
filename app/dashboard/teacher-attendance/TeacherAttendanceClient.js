@@ -8,7 +8,8 @@ async function warm(){
 }
 export default function TeacherAttendanceClient({profile}){
  const [teachers,T]=useState([]),[records,R]=useState([]),[date,D]=useState(today()),[marks,M]=useState({}),[notes,N]=useState({}),[loading,L]=useState(true),[saving,S]=useState(false),[error,E]=useState(""),[notice,Q]=useState(""),[ready,V]=useState(false),[queue,B]=useState({pending:0,needs_review:0,failed:0}),[from,F]=useState(""),[to,U]=useState("");
- const filteredRecords=useMemo(()=>records.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)),[records,from,to]);\n const existing=useMemo(()=>Object.fromEntries(records.filter(x=>x.attendance_date===date).map(x=>[x.teacher_id,x])),[records,date]);
+ const filteredRecords=useMemo(()=>records.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)),[records,from,to]);
+ const existing=useMemo(()=>Object.fromEntries(records.filter(x=>x.attendance_date===date).map(x=>[x.teacher_id,x])),[records,date]);
  const refreshQueue=useCallback(async()=>{const [p,r,f]=await Promise.all(["pending","needs_review","failed"].map(s=>listEducationalOperations(profile.id,s)));B({pending:p.filter(x=>x.operation==="teacher_attendance").length,needs_review:r.filter(x=>x.operation==="teacher_attendance").length,failed:f.filter(x=>x.operation==="teacher_attendance").length})},[profile.id]);
  const load=useCallback(async()=>{
   L(true);E("");
