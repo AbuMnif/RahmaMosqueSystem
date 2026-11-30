@@ -1,8 +1,9 @@
-const CACHE_NAME = "awn-educational-shell-v2";
+const CACHE_NAME = "awn-educational-shell-v3";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const DASHBOARD_PATH = "/dashboard";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
 const BASE_SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH];
+const ALL_SHELL_PATHS = [...BASE_SHELL_PATHS, TEACHER_ATTENDANCE_PATH];
 const LOGIN_PATH = "/login";
 
 self.addEventListener("install", event => {
@@ -40,14 +41,12 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (request.mode === "navigate" && (SHELL_PATHS.includes(url.pathname) || url.pathname === "/")) {
+  if (request.mode === "navigate" && (ALL_SHELL_PATHS.includes(url.pathname) || url.pathname === "/")) {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        // A server redirect to login while offline must not replace the cached,
-        // previously authenticated dashboard with the login screen.
         const redirectedToLogin = response.redirected && new URL(response.url).pathname === LOGIN_PATH;
-        if (response.ok && !redirectedToLogin && SHELL_PATHS.includes(url.pathname)) {
+        if (response.ok && !redirectedToLogin && ALL_SHELL_PATHS.includes(url.pathname)) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(url.pathname, response.clone());
         }
@@ -74,9 +73,7 @@ self.addEventListener("message", event => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(CACHE_NAME);
-      const shellPaths = event.data.includeTeacherAttendance
-        ? [...BASE_SHELL_PATHS, TEACHER_ATTENDANCE_PATH]
-        : BASE_SHELL_PATHS;
+      const shellPaths = event.data.includeTeacherAttendance ? ALL_SHELL_PATHS : BASE_SHELL_PATHS;
       const pages = await Promise.all(shellPaths.map(async path => {
         const response = await fetch(new Request(path, {
           method: "GET",
