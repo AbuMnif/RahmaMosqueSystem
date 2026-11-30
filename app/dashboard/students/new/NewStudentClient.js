@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../../../components/AppHeader";
+import AppHeader from "../../../components/AppHeader";
 
 const initialForm = {
   first_name: "",
