@@ -1,4 +1,5 @@
 "use client";
+import AppHeader from "../../components/AppHeader";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -283,17 +284,7 @@ export default function GuardianDashboardClient({ profile }) {
   } : null;
 
   return <main className="guardian-page" dir="rtl">
-    <header className="guardian-header">
-      <a className="guardian-brand" href="/">
-        <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" />
-        <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>
-      </a>
-      <div className="guardian-account">
-        <span>{(profile.full_name || "م").trim().charAt(0)}</span>
-        <div><strong>{profile.full_name}</strong><small>ولي الأمر</small></div>
-        <button onClick={async()=>{await fetch("/api/auth/logout",{method:"POST"});window.location.replace("/login");}}>تسجيل الخروج</button>
-      </div>
-    </header>
+    <AppHeader profile={profile} />
     <div className="guardian-dashboard-content">
       <section className="guardian-welcome">
         <div>

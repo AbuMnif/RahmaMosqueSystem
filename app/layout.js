@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./device-responsive.css";
+import "./ui.css";
 import RemoveOfflineSupport from "./components/RemoveOfflineSupport";
 import EducationalServiceWorker from "./components/EducationalServiceWorker";
 

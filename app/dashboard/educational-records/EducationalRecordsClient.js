@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import ExcelJS from "exceljs";
+import { exportWorkbook } from "../../../lib/exportUtils";
+import AppHeader from "../../components/AppHeader";
 import {
  saveEducationalSnapshot, readEducationalSnapshot,
  enqueueEducationalOperation, listEducationalOperations,
@@ -259,18 +260,14 @@ export default function EducationalRecordsClient({profile}){
  }
  async function exportExcel(){
   try{
-   const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون الإدارية";wb.title="تقرير السجل التعليمي";wb.subject="مسجد التراحم";wb.created=new Date();
-   for(const item of exportRows()){
-    const ws=wb.addWorksheet(item.name,{views:[{rightToLeft:true,state:"frozen",ySplit:1}]});
-    const keys=item.rows.length?Object.keys(item.rows[0]):["لا توجد بيانات"];
-    ws.columns=keys.map(k=>({header:k,key:k,width:Math.min(42,Math.max(15,k.length+4,...item.rows.slice(0,100).map(r=>String(r[k]??"").length+2)))}));
-    if(item.rows.length)ws.addRows(item.rows);else ws.addRow({"لا توجد بيانات":"لا توجد سجلات ضمن الفلاتر المحددة"});
-    ws.autoFilter={from:{row:1,column:1},to:{row:1,column:keys.length}};
-    ws.getRow(1).height=30;ws.getRow(1).eachCell(cell=>{cell.font={name:"Arial",size:11,bold:true,color:{argb:"FFFFFFFF"}};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"174C35"}};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.border={bottom:{style:"medium",color:{argb:"42C82D"}}};});
-    for(let n=2;n<=ws.rowCount;n++){const row=ws.getRow(n);row.height=24;row.eachCell(cell=>{cell.font={name:"Arial",size:10,color:{argb:"202820"}};cell.alignment={horizontal:"right",vertical:"middle",wrapText:true};cell.border={bottom:{style:"hair",color:{argb:"DCE6D8"}}};if(n%2===0)cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"F5F8F3"}};});}
-    ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};ws.headerFooter.oddHeader="&Bمنظومة عَون الإدارية - مسجد التراحم";ws.headerFooter.oddFooter="صفحة &P من &N";
-   }
-   const blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`تقرير-السجل-التعليمي-${today()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("تم إنشاء ملف Excel منسق بأوراق مستقلة وفلاتر وعناوين واضحة.");
+   const source=exportRows();
+   const ordered=[source[1],source[0],...source.slice(2)];
+   const sheets=ordered.map(item=>{
+    const keys=item.rows.length?Object.keys(item.rows[0]):["البيان"];
+    return {name:item.name,title:item.name,columns:keys.map(key=>({header:key,key,type:key==="تاريخ"||key==="تاريخ الميلاد"?"date":"text"})),rows:item.rows};
+   });
+   const result=await exportWorkbook({filename:"تقرير-السجل-التعليمي-"+today(),title:"تقرير السجل التعليمي",sheets});
+   setNotice("تم إنشاء ملف Excel كامل ومنسق يضم "+result.rows+" صفًا موزعة على "+result.sheets+" أوراق.");
   }catch(e){console.error("Excel export",e);setNotice("تعذر إنشاء ملف Excel.");}
  }
  async function exportPdf(){
@@ -310,7 +307,8 @@ export default function EducationalRecordsClient({profile}){
  const studentOptions=useMemo(()=>data.students.filter(student=>data.enrollments.some(enrollment=>enrollment.student_id===student.id&&enrollment.class_id===formClassId&&enrollment.start_date<=formActivityDate&&(!enrollment.end_date||enrollment.end_date>=formActivityDate))),[data.students,data.enrollments,formClassId,formActivityDate]);
  return <main className="records-page" dir="rtl">
   {notice&&<div className="records-toast" role="status">{notice}<button onClick={()=>setNotice("")} aria-label="إغلاق">×</button></div>}
-  <header className="records-header"><a href="/dashboard">← لوحة التحكم</a><div><small>منظومة عَون · مسجد التراحم</small><h1>السجل التعليمي</h1><p>إدارة ومتابعة رحلة الطالب التعليمية</p></div><div className="records-export-group"><button className="records-export" onClick={exportExcel}>تصدير Excel</button><button className="records-export records-export-pdf" onClick={exportPdf}>تصدير PDF</button></div></header>
+  <AppHeader profile={profile} />
+  <section className="records-page-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>السجل التعليمي</h1><p>إدارة ومتابعة رحلة الطالب التعليمية</p></div><div className="records-export-group"><button className="records-export" onClick={exportExcel}>تصدير Excel</button><button className="records-export records-export-pdf" onClick={exportPdf}>تصدير PDF</button></div></section>
   <section className="records-status"><span className="status-dot"></span>{typeof navigator!=="undefined"&&!navigator.onLine?"وضع دون اتصال · السجلات الجديدة تحفظ محليًا":"متصل · يتم التحقق من الحساب ومزامنة السجلات"}<strong>{offlinePreparation==="ready"?"✓ التطبيق جاهز للعمل دون إنترنت لمدة 48 ساعة من آخر تحقق ناجح":offlinePreparation==="preparing"?"جارٍ تجهيز التطبيق للعمل دون إنترنت…":"⚠ لم يكتمل تجهيز التطبيق للعمل دون إنترنت"}</strong><span>بانتظار المزامنة: {offlineQueue.pending}</span>{offlineQueue.needs_review>0&&<strong>تحتاج مراجعة: {offlineQueue.needs_review}</strong>}{offlineQueue.failed>0&&<strong>فشلت: {offlineQueue.failed}</strong>}<button type="button" onClick={reload}>تحديث السجلات</button></section>
   <section className="records-filters"><label>الحلقة<select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">كل الحلقات</option>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>الطالب<select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="all">كل الطلاب</option>{scopedStudents.map(s=><option key={s.id} value={s.id}>{nameOf(s)}</option>)}</select></label><label>من تاريخ<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>إلى تاريخ<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label></section>
   <section className="records-kpis"><article><small>الطلاب</small><strong>{scopedStudents.length}</strong><span>ضمن النطاق المحدد</span></article><article><small>نسبة الحضور</small><strong>{attendanceRate}%</strong><span>{attendance.length} سجل حضور</span></article><article><small>الحفظ والمراجعة</small><strong>{memorization.length}</strong><span>سجل تعليمي</span></article><article><small>متوسط الاختبارات</small><strong>{averageScore}%</strong><span>{resultsFiltered.length} نتيجة مسجلة</span></article><article><small>يحتاجون متابعة</small><strong>{followUpStudents.length}</strong><span>حسب الحضور ومستوى الإتقان</span></article></section>

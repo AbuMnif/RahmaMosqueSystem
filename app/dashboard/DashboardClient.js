@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { clearEducationalOfflineAccess } from "../../lib/educationalOfflineStore";
+import AppHeader from "../components/AppHeader";
 
 const roleNames = {
   admin: "مدير النظام",
@@ -65,7 +65,6 @@ const moduleLinks = {
 };
 
 export default function DashboardClient({ profile }) {
-  const [loggingOut, setLoggingOut] = useState(false);
   const [unreadActivities, setUnreadActivities] = useState(0);
 
   useEffect(() => {
@@ -82,69 +81,9 @@ export default function DashboardClient({ profile }) {
   const isPlatformSupervisor =
     profile.role === "platform_supervisor";
 
-  async function logout() {
-    setLoggingOut(true);
-
-    // Revoke this device's offline educational access immediately. The
-    // unsynchronized operation queue is intentionally preserved.
-    try {
-      await clearEducationalOfflineAccess(profile.id);
-      if ("caches" in window) {
-        const cache = await caches.open("awn-educational-shell-v1");
-        await cache.delete("/dashboard/educational-records");
-      }
-    } catch (offlineCleanupError) {
-      console.error("Could not revoke local educational access:", offlineCleanupError);
-    }
-
-    try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-      if (!response.ok) throw new Error("logout_failed");
-      window.location.replace("/login");
-    } catch {
-      setLoggingOut(false);
-      alert("تم إيقاف الوصول المحلي على هذا الجهاز، لكن تعذر إنهاء جلسة الخادم. أعد المحاولة عند توفر الإنترنت.");
-    }
-  }
-
   return (
     <main className="dashboard-page" dir="rtl">
-      <header className="dashboard-header">
-        <a className="dashboard-brand" href="/">
-          <img
-            src="/images/mosque-logo.jpg"
-            alt="شعار مسجد التراحم"
-          />
-
-          <span>
-            <strong>منظومة عَون</strong>
-            <small>مسجد التراحم</small>
-          </span>
-        </a>
-
-        <div className="dashboard-user">
-          <div className="user-avatar">
-            {(profile.full_name || "م").trim().charAt(0)}
-          </div>
-
-          <div className="user-meta">
-            <strong>{profile.full_name}</strong>
-            <small>
-              {roleNames[profile.role] || "مستخدم"}
-            </small>
-          </div>
-
-          <button
-            className="logout-button"
-            onClick={logout}
-            disabled={loggingOut}
-          >
-            {loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}
-          </button>
-        </div>
-      </header>
+      <AppHeader profile={profile} />
 
       <div className="dashboard-content">
         <section className="dashboard-welcome">

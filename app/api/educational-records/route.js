@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
+import { fetchAllRows } from "../../../lib/fetchAll";
 export const dynamic = "force-dynamic";
 
 async function getContext() {
@@ -63,40 +64,35 @@ export async function GET() {
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
     const { admin, sb, profile } = ctx;
     const scope = await getScope(admin, profile);
-    let cq = admin.from("classes").select("id,name,is_active").eq("is_active", true).order("name");
-    let sq = admin.from("students").select("id,first_name,middle_name,last_name,birth_date,guardian_id,is_active").eq("is_active", true).order("first_name");
-    if (scope.classIds) cq = cq.in("id", safeIds(scope.classIds));
-    if (scope.studentIds) sq = sq.in("id", safeIds(scope.studentIds));
-    const [cr, sr] = await Promise.all([cq, sq]);
-    if (cr.error) throw cr.error; if (sr.error) throw sr.error;
-    const classIds = (cr.data || []).map(x => x.id), studentIds = (sr.data || []).map(x => x.id);
-    const [a,m,e,n,en,as] = await Promise.all([
-      admin.from("attendance_records").select("*").in("student_id", safeIds(studentIds)).order("attendance_date", { ascending:false }).limit(5000),
-      admin.from("memorization_records").select("*").in("student_id", safeIds(studentIds)).order("record_date", { ascending:false }).limit(5000),
-      admin.from("exams").select("*").in("class_id", safeIds(classIds)).order("exam_date", { ascending:false }).limit(2000),
-      admin.from("teacher_notes").select("*").in("student_id", safeIds(studentIds)).order("note_date", { ascending:false }).limit(3000),
-      admin.from("student_enrollments").select("*").in("student_id", safeIds(studentIds)).limit(5000),
-      admin.from("class_teachers").select("class_id,teacher_id,teaching_days").in("class_id", safeIds(classIds)),
+    const [classRows, studentRows] = await Promise.all([
+      fetchAllRows(() => admin.from("classes").select("id,name,is_active").eq("is_active", true).order("name").order("id"), null),
+      fetchAllRows(() => admin.from("students").select("id,first_name,middle_name,last_name,birth_date,guardian_id,is_active").eq("is_active", true).order("first_name").order("id"), null),
     ]);
-    for (const r of [a,m,e,n,en,as]) if (r.error) throw r.error;
-    const examIds = (e.data || []).map(x => x.id);
-    const rr = await admin.from("exam_results").select("*").in("exam_id", safeIds(examIds)).limit(5000);
-    if (rr.error) throw rr.error;
-    const teacherIds = [...new Set((as.data || []).map(x => x.teacher_id))];
-    const tr = teacherIds.length ? await admin.from("profiles").select("id,full_name").in("id", teacherIds) : { data:[], error:null };
-    if (tr.error) throw tr.error;
+    const cr = { data: scope.classIds ? classRows.filter(x => scope.classIds.includes(x.id)) : classRows };
+    const sr = { data: scope.studentIds ? studentRows.filter(x => scope.studentIds.includes(x.id)) : studentRows };
+    const classIds = cr.data.map(x => x.id), studentIds = sr.data.map(x => x.id);
+    const [a,m,e,n,en,as] = await Promise.all([
+      fetchAllRows(chunk => admin.from("attendance_records").select("*").in("student_id", chunk).order("attendance_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"attendance_date" }),
+      fetchAllRows(chunk => admin.from("memorization_records").select("*").in("student_id", chunk).order("record_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"record_date" }),
+      fetchAllRows(chunk => admin.from("exams").select("*").in("class_id", chunk).order("exam_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"exam_date" }),
+      fetchAllRows(chunk => admin.from("teacher_notes").select("*").in("student_id", chunk).order("note_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"note_date" }),
+      fetchAllRows(chunk => admin.from("student_enrollments").select("*").in("student_id", chunk).order("id"), safeIds(studentIds)),
+      fetchAllRows(chunk => admin.from("class_teachers").select("class_id,teacher_id,teaching_days").in("class_id", chunk).order("id"), safeIds(classIds)),
+    ]);
+    const examIds = e.map(x => x.id);
+    const rr = await fetchAllRows(chunk => admin.from("exam_results").select("*").in("exam_id", chunk).order("id"), safeIds(examIds));
+    const teacherIds = [...new Set(as.map(x => x.teacher_id))];
+    const tr = teacherIds.length ? await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id", chunk).order("id"), teacherIds) : [];
     // Audit details contain before/after record data and are not exposed to guardians.
-    let audit = { data: [], error: null };
-    let changers = { data: [], error: null };
+    let audit = [];
+    let changers = [];
     if (profile.role !== "guardian") {
-      const recordIds = [...(a.data||[]), ...(m.data||[]), ...(e.data||[]), ...(n.data||[]), ...(rr.data||[])].map(x=>x.id);
-      audit = recordIds.length ? await admin.from("record_audit_logs").select("id,record_table,record_id,action,changed_by,old_data,new_data,created_at").in("record_id", recordIds).order("created_at",{ascending:false}).limit(3000) : {data:[],error:null};
-      if (audit.error) throw audit.error;
-      const changerIds=[...new Set((audit.data||[]).map(x=>x.changed_by).filter(Boolean))];
-      changers=changerIds.length?await admin.from("profiles").select("id,full_name").in("id",changerIds):{data:[],error:null};
-      if(changers.error)throw changers.error;
+      const recordIds = [...a, ...m, ...e, ...n, ...rr].map(x=>x.id);
+      audit = recordIds.length ? await fetchAllRows(chunk => admin.from("record_audit_logs").select("id,record_table,record_id,action,changed_by,old_data,new_data,created_at").in("record_id", chunk).order("created_at",{ascending:false}).order("id"), recordIds, {sortKey:"created_at",limit:3000}) : [];
+      const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
+      changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
     }
-    return NextResponse.json({ success:true, data:{ profile, readOnly:["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a.data||[], memorization:m.data||[], exams:e.data||[], notes:n.data||[], enrollments:en.data||[], assignments:as.data||[], examResults:rr.data||[], auditLogs:(audit.data||[]).map(x=>({...x,changed_by_name:changers.data?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
+    return NextResponse.json({ success:true, data:{ profile, readOnly:["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
   } catch (e) { console.error("Educational records GET", e); return NextResponse.json({ error:"تعذر تحميل بيانات السجل التعليمي." }, { status:500 }); }
 }
 export async function POST(request) {

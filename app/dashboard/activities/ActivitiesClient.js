@@ -1,9 +1,11 @@
 "use client";
+import AppHeader from "../../components/AppHeader";
 import {useCallback,useEffect,useMemo,useState} from "react";
+import { formatDate } from "../../../lib/dates";
 import ExcelJS from "exceljs";
 
 const empty={title:"",activity_type:"رحلة",activity_date:"",start_time:"",end_time:"",location:"",details:"",response_deadline:"",status:"published"};
-const fmtDate=v=>v?new Date(v+"T00:00:00").toLocaleDateString("ar"): "—";
+const fmtDate=formatDate;
 const fmtTime=v=>v?String(v).slice(0,5):"—";
 const fullName=x=>x.student_name||"طالب";
 
@@ -64,7 +66,7 @@ export default function ActivitiesClient({profile}){
 
  const roleName=profile.role==="admin"?"مدير النظام":profile.role==="supervisor"?"المشرف":"مشرف المنصة";
  return <main className="activities-page" dir="rtl">
- <header className="activities-header"><a href="/dashboard">العودة إلى لوحة التحكم</a><div><strong>{profile.full_name}</strong><small>{roleName}</small></div></header>
+ <AppHeader profile={profile} />
  <div className="activities-wrap">
  <section className="activities-title"><span>إدارة الفعاليات</span><h1>الأنشطة وموافقات أولياء الأمور</h1><p>إنشاء الأنشطة ومتابعة قرارات أولياء الأمور والتقارير.</p></section>
  {readOnly&&<div className="activities-banner">حساب مشرف المنصة مخصص للمشاهدة فقط.</div>}
