@@ -5,6 +5,7 @@ on:
     branches:
       - feature/educational-offline
       - fix/ios-educational-offline-launch
+      - fix/offline-dashboard-preload-notifications
   pull_request:
     branches:
       - main

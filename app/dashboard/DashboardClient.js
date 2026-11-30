@@ -2,6 +2,12 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
+import {
+  saveEducationalSnapshot,
+  listEducationalOperations,
+  saveEducationalOfflineMeta,
+  readEducationalOfflineMeta,
+} from "../../lib/educationalOfflineStore";
 
 const roleNames = {
   admin: "مدير النظام",
@@ -21,7 +27,6 @@ const modules = {
     ["طلبات التعديل", "مراجعة طلبات المعلمين واعتمادها أو رفضها"],
     ["إدارة الحسابات", "حسابات المعلمين وأولياء الأمور والصلاحيات"],
   ],
-
   supervisor: [
     ["متابعة الطلاب", "متابعة بيانات الطلاب وسجلاتهم التعليمية"],
     ["تحضير المعلمين", "تسجيل حضور المعلمين وغيابهم وإضافة الملاحظات"],
@@ -29,7 +34,6 @@ const modules = {
     ["الأنشطة والموافقات", "متابعة الأنشطة وموافقات أولياء الأمور"],
     ["التقارير", "متابعة الأداء والحضور والإنجاز"],
   ],
-
   platform_supervisor: [
     ["إدارة الطلاب", "مشاهدة جميع الطلاب وملفاتهم وبيانات أولياء أمورهم"],
     ["الحلقات والمعلمون", "مشاهدة الحلقات والمعلمين وتوزيعاتهم"],
@@ -39,12 +43,10 @@ const modules = {
     ["إدارة الحسابات", "مشاهدة حسابات المعلمين وأولياء الأمور"],
     ["التقارير", "الاطلاع على التقارير ومؤشرات الأداء"],
   ],
-
   teacher: [
     ["السجل التعليمي", "إدارة الحضور والحفظ والمراجعة والاختبارات وملاحظات طلاب حلقاتك"],
     ["طلبات التعديل", "متابعة طلبات تعديل سجلاتك"],
   ],
-
   guardian: [
     ["أبنائي", "متابعة الحضور والحفظ والمراجعة والاختبارات وملاحظات المعلمين"],
     ["موافقات الأنشطة", "مراجعة تفاصيل الأنشطة والموافقة أو الرفض بالتوقيع"],
@@ -64,8 +66,102 @@ const moduleLinks = {
   "الأنشطة والموافقات": "/dashboard/activities",
 };
 
+const teacherAttendanceKey = id => `awn-teacher-attendance-v1:${id}`;
+const isAttendanceManager = role => ["admin", "supervisor"].includes(role);
+const bytesOf = value => new Blob([JSON.stringify(value)]).size;
+const formatBytes = bytes => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+
+async function prepareOffline(profile, onProgress) {
+  if (!navigator.onLine) throw new Error("يلزم الاتصال بالإنترنت لتجهيز بيانات هذا الحساب أول مرة.");
+  onProgress("جارٍ تحميل السجلات التعليمية…");
+  const recordsResponse = await fetch("/api/educational-records", { cache: "no-store" });
+  const recordsResult = await recordsResponse.json().catch(() => ({}));
+  if (!recordsResponse.ok || !recordsResult.success || !recordsResult.data) {
+    throw new Error(recordsResult.error || "تعذر تحميل السجلات التعليمية.");
+  }
+  const verifiedAt = new Date().toISOString();
+  await saveEducationalSnapshot(profile.id, recordsResult.data, {
+    role: profile.role,
+    lastVerifiedAt: verifiedAt,
+  });
+
+  let totalBytes = bytesOf(recordsResult.data);
+  let recordCount = Object.entries(recordsResult.data)
+    .filter(([key, value]) => Array.isArray(value) && key !== "classes" && key !== "students")
+    .reduce((sum, [, value]) => sum + value.length, 0);
+  recordCount += (recordsResult.data.classes || []).length + (recordsResult.data.students || []).length;
+
+  if (isAttendanceManager(profile.role)) {
+    onProgress("جارٍ تحميل تحضير المعلمين…");
+    const attendanceResponse = await fetch("/api/teacher-attendance", { cache: "no-store" });
+    const attendanceResult = await attendanceResponse.json().catch(() => ({}));
+    if (!attendanceResponse.ok || !attendanceResult.success || !attendanceResult.data) {
+      throw new Error(attendanceResult.error || "تعذر تحميل بيانات تحضير المعلمين.");
+    }
+    const attendanceData = attendanceResult.data;
+    localStorage.setItem(teacherAttendanceKey(profile.id), JSON.stringify({ data: attendanceData }));
+    totalBytes += bytesOf(attendanceData);
+    recordCount += (attendanceData.teachers || []).length + (attendanceData.records || []).length;
+  }
+
+  onProgress("جارٍ تجهيز صفحات التطبيق وملفاته…");
+  if (!("serviceWorker" in navigator)) throw new Error("هذا المتصفح لا يدعم العمل دون اتصال.");
+  await navigator.serviceWorker.register("/educational-sw.js", { scope: "/" });
+  const registration = await Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة تشغيل مكوّن العمل دون اتصال.")), 15000)),
+  ]);
+  const worker = registration.active || navigator.serviceWorker.controller;
+  if (!worker) throw new Error("لم يبدأ مكوّن العمل دون اتصال.");
+
+  const channel = new MessageChannel();
+  await Promise.race([
+    new Promise((resolve, reject) => {
+      channel.port1.onmessage = event => event.data?.success
+        ? resolve(event.data)
+        : reject(new Error(event.data?.error || "تعذر تجهيز صفحات التطبيق."));
+      worker.postMessage({ type: "CACHE_EDUCATIONAL_SHELL", includeTeacherAttendance: isAttendanceManager(profile.role) }, [channel.port2]);
+    }),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة تجهيز صفحات التطبيق.")), 45000)),
+  ]);
+
+  const pending = await listEducationalOperations(profile.id, "pending");
+  const review = await listEducationalOperations(profile.id, "needs_review");
+  const failed = await listEducationalOperations(profile.id, "failed");
+  const meta = {
+    role: profile.role,
+    lastVerifiedAt: verifiedAt,
+    shellReadyAt: new Date().toISOString(),
+    dataBytes: totalBytes,
+    recordCount,
+    preparedAt: new Date().toISOString(),
+  };
+  await saveEducationalOfflineMeta(profile.id, meta);
+  onProgress("");
+  return { ...meta, queueCount: pending.length + review.length + failed.length };
+}
+
 export default function DashboardClient({ profile }) {
   const [unreadActivities, setUnreadActivities] = useState(0);
+  const [offlineStatus, setOfflineStatus] = useState({
+    state: "loading",
+    message: "جارٍ التحقق من جاهزية البيانات…",
+    dataBytes: 0,
+    recordCount: 0,
+    expiresAt: null,
+    queueCount: 0,
+    lastUpdated: null,
+  });
+  const [preparing, setPreparing] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
 
   useEffect(() => {
     if (profile.role !== "guardian") return;
@@ -77,77 +173,132 @@ export default function DashboardClient({ profile }) {
     return () => { active = false; };
   }, [profile.role]);
 
+  useEffect(() => {
+    let active = true;
+    const loadStatus = async () => {
+      try {
+        const [meta, pending, review, failed] = await Promise.all([
+          readEducationalOfflineMeta(profile.id),
+          listEducationalOperations(profile.id, "pending"),
+          listEducationalOperations(profile.id, "needs_review"),
+          listEducationalOperations(profile.id, "failed"),
+        ]);
+        if (!active) return;
+        const verifiedAt = Date.parse(meta?.lastVerifiedAt || "");
+        const valid = meta?.role === profile.role && Boolean(meta?.shellReadyAt)
+          && verifiedAt > 0 && Date.now() >= verifiedAt && Date.now() - verifiedAt <= 48 * 60 * 60 * 1000;
+        setOfflineStatus({
+          state: valid ? "ready" : "not-ready",
+          message: valid ? "البيانات جاهزة للاستخدام دون اتصال" : "لم يكتمل تجهيز البيانات لهذا الحساب",
+          dataBytes: Number(meta?.dataBytes) || 0,
+          recordCount: Number(meta?.recordCount) || 0,
+          expiresAt: valid ? verifiedAt + 48 * 60 * 60 * 1000 : null,
+          lastUpdated: meta?.preparedAt || null,
+          queueCount: pending.length + review.length + failed.length,
+        });
+        if (!valid && navigator.onLine) startPreparation();
+      } catch {
+        if (active) setOfflineStatus(current => ({ ...current, state: "not-ready", message: "تعذر قراءة حالة التجهيز المحلية" }));
+      }
+    };
+    loadStatus();
+    const onOnline = () => {
+      if (navigator.onLine) loadStatus();
+    };
+    window.addEventListener("online", onOnline);
+    return () => { active = false; window.removeEventListener("online", onOnline); };
+  }, [profile.id, profile.role]);
+
+  async function startPreparation() {
+    if (preparing) return;
+    setPreparing(true);
+    setOfflineStatus(current => ({ ...current, state: "preparing", message: "جارٍ تجهيز البيانات…" }));
+    try {
+      const result = await prepareOffline(profile, message => setOfflineStatus(current => ({ ...current, message })));
+      setOfflineStatus({
+        state: "ready",
+        message: "البيانات جاهزة للاستخدام دون اتصال",
+        dataBytes: result.dataBytes,
+        recordCount: result.recordCount,
+        expiresAt: Date.parse(result.lastVerifiedAt) + 48 * 60 * 60 * 1000,
+        lastUpdated: result.preparedAt,
+        queueCount: result.queueCount,
+      });
+    } catch (error) {
+      setOfflineStatus(current => ({ ...current, state: "failed", message: error?.message || "تعذر تجهيز البيانات." }));
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   const items = modules[profile.role] || [];
-  const isPlatformSupervisor =
-    profile.role === "platform_supervisor";
+  const isPlatformSupervisor = profile.role === "platform_supervisor";
+  const offlineRemaining = offlineStatus.expiresAt
+    ? Math.max(0, Math.ceil((offlineStatus.expiresAt - Date.now()) / 3600000))
+    : null;
+
+  if (!isOnline && offlineStatus.state !== "ready") {
+    return (
+      <main className="dashboard-page" dir="rtl">
+        <AppHeader profile={profile} />
+        <div className="dashboard-content">
+          <section className="offline-dashboard-card offline-not-ready">
+            <div className="offline-dashboard-heading">
+              <div><span>العمل دون اتصال</span><strong>يلزم الاتصال بالإنترنت للتحقق من صلاحية هذا الحساب وتجهيز بياناته.</strong></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="dashboard-page" dir="rtl">
       <AppHeader profile={profile} />
-
       <div className="dashboard-content">
         <section className="dashboard-welcome">
           <div>
-            <span className="dashboard-kicker">
-              مسجد التراحم
-            </span>
-
-            <h1>
-              مرحبًا، {profile.full_name}
-            </h1>
-
-            <p>
-              نسعد بوجودك في منظومة عَون الإدارية.
-              اختر القسم الذي تريد الاطلاع عليه.
-            </p>
-
+            <span className="dashboard-kicker">مسجد التراحم</span>
+            <h1>مرحبًا، {profile.full_name}</h1>
+            <p>نسعد بوجودك في منظومة عَون الإدارية. اختر القسم الذي تريد الاطلاع عليه.</p>
             {isPlatformSupervisor && (
-              <div
-                style={{
-                  marginTop: "18px",
-                  padding: "13px 16px",
-                  border: "1px solid #d9bd38",
-                  borderRadius: "12px",
-                  background: "#fffdf2",
-                  color: "#66571b",
-                  lineHeight: 1.8,
-                }}
-              >
-                حسابك مخصص لمشاهدة بيانات المنظومة.
-                يمكنك استعراض الأقسام وتجربة النماذج،
-                لكن لن يُسمح بحفظ أي تغييرات دائمة.
+              <div style={{ marginTop: "18px", padding: "13px 16px", border: "1px solid #d9bd38", borderRadius: "12px", background: "#fffdf2", color: "#66571b", lineHeight: 1.8 }}>
+                حسابك مخصص لمشاهدة بيانات المنظومة. يمكنك استعراض الأقسام وتجربة النماذج، لكن لن يُسمح بحفظ أي تغييرات دائمة.
               </div>
             )}
           </div>
         </section>
 
-        <div className="section-title-row">
-          <div>
-            <span>مساحة العمل</span>
-            <h2>الأقسام المتاحة</h2>
-          </div>
+        {profile.role !== "guardian" && (
+          <section className={`offline-dashboard-card offline-${offlineStatus.state}`} aria-live="polite">
+            <div className="offline-dashboard-heading">
+              <div><span>العمل دون اتصال</span><strong>{offlineStatus.message}</strong></div>
+              <button type="button" onClick={startPreparation} disabled={preparing || !isOnline}>
+                {preparing ? "جارٍ التجهيز…" : offlineStatus.state === "ready" ? "تحديث البيانات" : "تجهيز الآن"}
+              </button>
+            </div>
+            <div className="offline-dashboard-metrics">
+              <div><small>حجم البيانات</small><b>{formatBytes(offlineStatus.dataBytes)}</b></div>
+              <div><small>السجلات المحملة</small><b>{offlineStatus.recordCount.toLocaleString("ar")}</b></div>
+              <div><small>صلاحية Offline</small><b>{offlineRemaining === null ? "—" : `${offlineRemaining} ساعة`}</b></div>
+              <div><small>عمليات بانتظار المزامنة</small><b>{offlineStatus.queueCount.toLocaleString("ar")}</b></div>
+            </div>
+            {offlineStatus.lastUpdated && <small className="offline-dashboard-updated">آخر تجهيز: {new Date(offlineStatus.lastUpdated).toLocaleString("ar")}</small>}
+          </section>
+        )}
 
-          <span className="role-pill">
-            {roleNames[profile.role] || "مستخدم"}
-          </span>
+        <div className="section-title-row">
+          <div><span>مساحة العمل</span><h2>الأقسام المتاحة</h2></div>
+          <span className="role-pill">{roleNames[profile.role] || "مستخدم"}</span>
         </div>
 
         <section className="module-grid">
           {items.map(([title, description]) => {
             const href = moduleLinks[title];
             const isAvailable = Boolean(href);
-
             return (
-              <article
-                className={`module-card ${
-                  isAvailable ? "module-card-active" : ""
-                }`}
-                key={title}
-              >
-                <span className="module-status">
-                  {isAvailable ? "متاح" : "قريبًا"}
-                </span>
-
+              <article className={`module-card ${isAvailable ? "module-card-active" : ""}`} key={title}>
+                <span className="module-status">{isAvailable ? "متاح" : "قريبًا"}</span>
                 <div className="module-card-title-row">
                   <h3>{title}</h3>
                   {profile.role === "guardian" && title === "موافقات الأنشطة" && unreadActivities > 0 && (
@@ -156,26 +307,15 @@ export default function DashboardClient({ profile }) {
                     </span>
                   )}
                 </div>
-
                 <p>{description}</p>
-
                 <div className="module-card-bottom">
-                  {isAvailable ? (
-                    <a href={href}>
-                      الدخول إلى القسم
-                    </a>
-                  ) : (
-                    "سيتم تفعيل القسم ضمن مراحل البناء"
-                  )}
+                  {isAvailable ? <a href={href}>الدخول إلى القسم</a> : "سيتم تفعيل القسم ضمن مراحل البناء"}
                 </div>
               </article>
             );
           })}
         </section>
-
-        <footer className="dashboard-footer">
-          منظومة عَون الإدارية - مسجد التراحم
-        </footer>
+        <footer className="dashboard-footer">منظومة عَون الإدارية - مسجد التراحم</footer>
       </div>
     </main>
   );
