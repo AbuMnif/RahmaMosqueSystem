@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import AppHeader from "../../../components/AppHeader";
 
 const initialForm = {
   first_name: "",
@@ -207,20 +208,7 @@ export default function NewStudentClient({ profile }) {
 
   return (
     <main className="new-student-page" dir="rtl">
-      <header className="new-student-header no-print">
-        <a href="/dashboard/students">العودة إلى إدارة الطلاب</a>
-
-        <div>
-          <strong>{profile.full_name}</strong>
-          <span>
-            {profile.role === "admin"
-              ? "مدير النظام"
-              : profile.role === "platform_supervisor"
-                ? "مشرف المنصة"
-                : "مشرف النظام"}
-          </span>
-        </div>
-      </header>
+      <AppHeader profile={profile} backHref="/dashboard/students" backLabel="العودة إلى إدارة الطلاب" />
 
       <div className="new-student-content">
         {!receipt ? (
