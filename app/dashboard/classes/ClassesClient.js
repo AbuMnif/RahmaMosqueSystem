@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AppHeader from "../../components/AppHeader";
 
 export default function ClassesClient({ profile }) {
   const isPlatformSupervisor =
@@ -265,16 +266,7 @@ export default function ClassesClient({ profile }) {
 
   return (
     <main className="classes-page" dir="rtl">
-      <header className="classes-header">
-        <a href="/dashboard" className="classes-back">
-          العودة إلى لوحة التحكم
-        </a>
-
-        <div className="classes-header-user">
-          <strong>{profile.full_name}</strong>
-          <span>{roleName}</span>
-        </div>
-      </header>
+      <AppHeader profile={profile} />
 
       <div className="classes-content">
         <div className="classes-heading">
