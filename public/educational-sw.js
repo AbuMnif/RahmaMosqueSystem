@@ -1,27 +1,43 @@
-const CACHE_NAME = "awn-educational-shell-v3";
-const EDUCATIONAL_PATH = "/dashboard/educational-records";
+const CACHE_NAME = "awn-educational-shell-v4";
 const DASHBOARD_PATH = "/dashboard";
+const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
+const LOGIN_PATH = "/login";
 const BASE_SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH];
 const ALL_SHELL_PATHS = [...BASE_SHELL_PATHS, TEACHER_ATTENDANCE_PATH];
-const LOGIN_PATH = "/login";
 
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys
+      .filter(key => key.startsWith("awn-educational-shell-") && key !== CACHE_NAME)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 async function cachedNavigation(path) {
-  const keys = (await caches.keys()).filter(key => key.startsWith("awn-educational-shell-")).reverse();
-  for (const key of keys) {
-    const cache = await caches.open(key);
-    const cached = await cache.match(path, { ignoreSearch: true });
-    if (cached) return cached;
+  const cache = await caches.open(CACHE_NAME);
+  return (await cache.match(path, { ignoreSearch: true })) || null;
+}
+
+async function offlineFallback(path) {
+  const exact = await cachedNavigation(path);
+  if (exact) return exact;
+  // The installed PWA starts at /dashboard. Root/login launches must reuse
+  // that authenticated shell rather than showing Safari's network error.
+  if (path === "/" || path === LOGIN_PATH || path.startsWith("/dashboard")) {
+    const dashboard = await cachedNavigation(DASHBOARD_PATH);
+    if (dashboard) return dashboard;
   }
-  return null;
+  return new Response(
+    "<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><title>عَون</title><body style='font-family:system-ui;padding:24px;line-height:2'><h2>منظومة عَون</h2><p>هذه الصفحة لم تُجهّز على هذا الجهاز بعد. اتصل بالإنترنت وافتح لوحة التحكم لإكمال التجهيز.</p></body></html>",
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+  );
 }
 
 self.addEventListener("fetch", event => {
@@ -41,7 +57,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  if (request.mode === "navigate" && (ALL_SHELL_PATHS.includes(url.pathname) || url.pathname === "/")) {
+  if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
@@ -50,18 +66,12 @@ self.addEventListener("fetch", event => {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(url.pathname, response.clone());
         }
-        if (redirectedToLogin) {
-          const cached = await cachedNavigation(url.pathname);
-          if (cached) return cached;
-        }
+        // If the server redirects an already prepared dashboard to login,
+        // keep the online authentication behavior; only network failures use
+        // the offline shell fallback below.
         return response;
       } catch {
-        const cached = await cachedNavigation(url.pathname);
-        if (cached) return cached;
-        return new Response("لا تتوفر الصفحة المطلوبة دون اتصال على هذا الجهاز. افتح لوحة التحكم أثناء الاتصال لإكمال التجهيز.", {
-          status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
-        });
+        return offlineFallback(url.pathname);
       }
     })());
   }
@@ -91,17 +101,20 @@ self.addEventListener("message", event => {
         await cache.put(path, response.clone());
         return response;
       }));
+
       const html = (await Promise.all(pages.map(page => page.clone().text()))).join("\n");
-      const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']*_next\/static\/[^"']+)["']/g)].map(match => match[1]);
-      const uniqueAssets = [...new Set(assetPaths)].map(value => new URL(value.replaceAll("&amp;", "&"), self.location.origin).href);
+      const staticAssetUrls = [...html.matchAll(/\/_next\/static\/[^"'\s<>)]*/g)].map(match => new URL(match[0], self.location.origin).href);
+        .map(match => new URL(match[0], self.location.origin).href);
+      const uniqueAssets = [...new Set(staticAssetUrls)];
       const assetResults = await Promise.all(uniqueAssets.map(async assetUrl => {
         const existing = await cache.match(assetUrl);
         if (existing) return true;
-        const response = await fetch(assetUrl, { credentials: "same-origin" });
+        const response = await fetch(assetUrl, { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) throw new Error("تعذر تنزيل أحد ملفات التطبيق اللازمة للعمل دون اتصال.");
-        await cache.put(assetUrl, response);
+        await cache.put(assetUrl, response.clone());
         return true;
       }));
+
       port.postMessage({ success: true, pageCount: pages.length, assetCount: assetResults.length });
     } catch (error) {
       port.postMessage({ success: false, error: error?.message || "تعذر تجهيز التطبيق للعمل دون إنترنت." });
