@@ -1,8 +1,9 @@
-const CACHE_NAME = "awn-educational-shell-v5";
+const CACHE_NAME = "awn-educational-shell-v6";
 const DASHBOARD_PATH = "/dashboard";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
 const LOGIN_PATH = "/login";
+const MOSQUE_LOGO_PATH = "/images/mosque-logo.jpg";
 const BASE_SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH];
 const ALL_SHELL_PATHS = [...BASE_SHELL_PATHS, TEACHER_ATTENDANCE_PATH];
 
@@ -28,15 +29,40 @@ async function cachedNavigation(path) {
 async function offlineFallback(path) {
   const exact = await cachedNavigation(path);
   if (exact) return exact;
-  // The installed PWA starts at /dashboard. Root/login launches must reuse
-  // that authenticated shell rather than showing Safari's network error.
-  if (path === "/" || path === LOGIN_PATH || path.startsWith("/dashboard")) {
+
+  // Only launch routes may fall back to the prepared dashboard. Other
+  // dashboard sections must show a clear unsupported-offline screen.
+  if (path === "/" || path === LOGIN_PATH) {
     const dashboard = await cachedNavigation(DASHBOARD_PATH);
     if (dashboard) return dashboard;
   }
+
+  const cache = await caches.open(CACHE_NAME);
+  const logo = await cache.match(MOSQUE_LOGO_PATH);
+  const logoMarkup = logo
+    ? '<img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" style="width:76px;height:76px;object-fit:contain;margin:0 auto 18px;display:block;border-radius:14px">'
+    : '<div aria-hidden="true" style="font-size:42px;margin-bottom:12px">◈</div>';
+
   return new Response(
-    "<!doctype html><html lang='ar' dir='rtl'><meta name='viewport' content='width=device-width,initial-scale=1'><title>عَون</title><body style='font-family:system-ui;padding:24px;line-height:2'><h2>منظومة عَون</h2><p>هذه الصفحة لم تُجهّز على هذا الجهاز بعد. اتصل بالإنترنت وافتح لوحة التحكم لإكمال التجهيز.</p></body></html>",
-    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+    `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174c35">
+<title>القسم غير متاح دون اتصال | عَون</title>
+</head>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f8f5;color:#20352a;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:22px;box-sizing:border-box">
+<main style="width:min(100%,430px);box-sizing:border-box;background:#fff;border:1px solid #e1e9e2;border-radius:20px;padding:32px 24px;text-align:center;box-shadow:0 12px 36px rgba(23,76,53,.08)">
+${logoMarkup}
+<div style="color:#174c35;font-size:13px;font-weight:800;letter-spacing:.2px;margin-bottom:8px">منظومة عَون الإدارية</div>
+<h1 style="font-size:21px;line-height:1.6;margin:0 0 12px;color:#173e2c">هذا القسم لا يدعم التشغيل دون إنترنت</h1>
+<p style="font-size:15px;line-height:2;color:#68756c;margin:0 0 24px">يرجى الاتصال بالإنترنت لفتح هذا القسم. يمكنك العودة إلى لوحة التحكم واستخدام الأقسام التي تم تجهيزها للعمل دون اتصال.</p>
+<a href="/dashboard" style="display:inline-flex;justify-content:center;align-items:center;min-height:46px;padding:0 24px;border-radius:10px;background:#174c35;color:#fff;text-decoration:none;font-size:14px;font-weight:700">العودة إلى لوحة التحكم</a>
+</main>
+</body>
+</html>`,
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
   );
 }
 
@@ -57,6 +83,22 @@ self.addEventListener("fetch", event => {
     return;
   }
 
+  if (url.pathname === MOSQUE_LOGO_PATH) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch {
+        return new Response("", { status: 504 });
+      }
+    })());
+    return;
+  }
+
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
@@ -66,9 +108,6 @@ self.addEventListener("fetch", event => {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(url.pathname, response.clone());
         }
-        // If the server redirects an already prepared dashboard to login,
-        // keep the online authentication behavior; only network failures use
-        // the offline shell fallback below.
         return response;
       } catch {
         return offlineFallback(url.pathname);
@@ -102,8 +141,13 @@ self.addEventListener("message", event => {
         return response;
       }));
 
+      // Keep the mosque identity available even when the browser is offline.
+      const logoResponse = await fetch(MOSQUE_LOGO_PATH, { credentials: "same-origin", cache: "no-store" });
+      if (!logoResponse.ok) throw new Error("تعذر تنزيل شعار مسجد التراحم للتشغيل دون اتصال.");
+      await cache.put(MOSQUE_LOGO_PATH, logoResponse.clone());
+
       const html = (await Promise.all(pages.map(page => page.clone().text()))).join("\n");
-      const staticAssetUrls = [...html.matchAll(/\/_next\/static\/[^"'\s<>)]*/g)]
+      const staticAssetUrls = [...html.matchAll(/\\/_next\\/static\\/[^"'\\s<>)]*/g)]
         .map(match => new URL(match[0], self.location.origin).href);
       const uniqueAssets = [...new Set(staticAssetUrls)];
       const assetResults = await Promise.all(uniqueAssets.map(async assetUrl => {
@@ -115,7 +159,7 @@ self.addEventListener("message", event => {
         return true;
       }));
 
-      port.postMessage({ success: true, pageCount: pages.length, assetCount: assetResults.length });
+      port.postMessage({ success: true, pageCount: pages.length, assetCount: assetResults.length, logoCached: true });
     } catch (error) {
       port.postMessage({ success: false, error: error?.message || "تعذر تجهيز التطبيق للعمل دون إنترنت." });
     }
