@@ -196,6 +196,7 @@ export default function DashboardClient({ profile }) {
           lastUpdated: meta?.preparedAt || null,
           queueCount: pending.length + review.length + failed.length,
         });
+        if (!valid && navigator.onLine) startPreparation();
       } catch {
         if (active) setOfflineStatus(current => ({ ...current, state: "not-ready", message: "تعذر قراءة حالة التجهيز المحلية" }));
       }
@@ -235,6 +236,21 @@ export default function DashboardClient({ profile }) {
   const offlineRemaining = offlineStatus.expiresAt
     ? Math.max(0, Math.ceil((offlineStatus.expiresAt - Date.now()) / 3600000))
     : null;
+
+  if (!isOnline && offlineStatus.state !== "ready") {
+    return (
+      <main className="dashboard-page" dir="rtl">
+        <AppHeader profile={profile} />
+        <div className="dashboard-content">
+          <section className="offline-dashboard-card offline-not-ready">
+            <div className="offline-dashboard-heading">
+              <div><span>العمل دون اتصال</span><strong>يلزم الاتصال بالإنترنت للتحقق من صلاحية هذا الحساب وتجهيز بياناته.</strong></div>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="dashboard-page" dir="rtl">
