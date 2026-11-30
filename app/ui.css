@@ -28,3 +28,11 @@ body:has(.awn-appbar) input[type=date]::-webkit-datetime-edit{padding:0;directio
 @media(max-width:680px){body:has(.awn-appbar) :is(input,select,textarea){font-size:16px}}
 .awn-date{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
 body:has(.awn-appbar) :is(.records-table-wrap,.classes-table-wrap,.students-table-wrapper,.ta-table,.activity-table-wrap){max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+/* عناوين الصفحات بعد استبدال الهيدر القديم */
+.ta-page-heading,.records-page-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:22px clamp(16px,4vw,58px);background:#fff;border-bottom:1px solid #e5ebe2}
+.ta-page-heading>div,.records-page-heading>div:first-child{min-width:0}
+.ta-page-heading small,.records-page-heading small{color:#68756c}
+.ta-page-heading h1,.records-page-heading h1{margin:5px 0;color:#174c35;font-size:clamp(23px,3vw,31px)}
+.ta-page-heading p,.records-page-heading p{margin:0;color:#68756c;font-size:13px;line-height:1.7}
+@media(max-width:650px){.ta-page-heading,.records-page-heading{align-items:stretch;flex-direction:column}.ta-page-heading button{align-self:flex-start}}
