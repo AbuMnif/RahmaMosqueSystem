@@ -380,3 +380,38 @@
   .offline-dashboard-heading button { width: 100%; }
   .offline-dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Temporary offline synchronization notice below the app header */
+.offline-sync-notice {
+  width: min(1180px, calc(100% - 36px));
+  margin: 12px auto 0;
+  padding: 11px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #f4d39b;
+  border-radius: 10px;
+  background: #fff4df;
+  color: #86520d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.offline-sync-notice button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #86520d;
+  font: inherit;
+  font-size: 21px;
+  line-height: 1;
+  cursor: pointer;
+}
+.offline-sync-notice button:hover { background: #fbe8c6; }
+.offline-sync-notice button:focus-visible { outline: 2px solid #b87516; outline-offset: 2px; }
