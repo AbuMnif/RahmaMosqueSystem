@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import ExcelJS from "exceljs";
+import { exportWorkbook } from "../../../lib/exportUtils";
 import AppHeader from "../../components/AppHeader";
 import {
  saveEducationalSnapshot, readEducationalSnapshot,
@@ -260,18 +260,14 @@ export default function EducationalRecordsClient({profile}){
  }
  async function exportExcel(){
   try{
-   const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون الإدارية";wb.title="تقرير السجل التعليمي";wb.subject="مسجد التراحم";wb.created=new Date();
-   for(const item of exportRows()){
-    const ws=wb.addWorksheet(item.name,{views:[{rightToLeft:true,state:"frozen",ySplit:1}]});
-    const keys=item.rows.length?Object.keys(item.rows[0]):["لا توجد بيانات"];
-    ws.columns=keys.map(k=>({header:k,key:k,width:Math.min(42,Math.max(15,k.length+4,...item.rows.slice(0,100).map(r=>String(r[k]??"").length+2)))}));
-    if(item.rows.length)ws.addRows(item.rows);else ws.addRow({"لا توجد بيانات":"لا توجد سجلات ضمن الفلاتر المحددة"});
-    ws.autoFilter={from:{row:1,column:1},to:{row:1,column:keys.length}};
-    ws.getRow(1).height=30;ws.getRow(1).eachCell(cell=>{cell.font={name:"Arial",size:11,bold:true,color:{argb:"FFFFFFFF"}};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"174C35"}};cell.alignment={horizontal:"center",vertical:"middle",wrapText:true};cell.border={bottom:{style:"medium",color:{argb:"42C82D"}}};});
-    for(let n=2;n<=ws.rowCount;n++){const row=ws.getRow(n);row.height=24;row.eachCell(cell=>{cell.font={name:"Arial",size:10,color:{argb:"202820"}};cell.alignment={horizontal:"right",vertical:"middle",wrapText:true};cell.border={bottom:{style:"hair",color:{argb:"DCE6D8"}}};if(n%2===0)cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"F5F8F3"}};});}
-    ws.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9};ws.headerFooter.oddHeader="&Bمنظومة عَون الإدارية - مسجد التراحم";ws.headerFooter.oddFooter="صفحة &P من &N";
-   }
-   const blob=new Blob([await wb.xlsx.writeBuffer()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=`تقرير-السجل-التعليمي-${today()}.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("تم إنشاء ملف Excel منسق بأوراق مستقلة وفلاتر وعناوين واضحة.");
+   const source=exportRows();
+   const ordered=[source[1],source[0],...source.slice(2)];
+   const sheets=ordered.map(item=>{
+    const keys=item.rows.length?Object.keys(item.rows[0]):["البيان"];
+    return {name:item.name,title:item.name,columns:keys.map(key=>({header:key,key,type:key==="تاريخ"||key==="تاريخ الميلاد"?"date":"text"})),rows:item.rows};
+   });
+   const result=await exportWorkbook({filename:"تقرير-السجل-التعليمي-"+today(),title:"تقرير السجل التعليمي",sheets});
+   setNotice("تم إنشاء ملف Excel كامل ومنسق يضم "+result.rows+" صفًا موزعة على "+result.sheets+" أوراق.");
   }catch(e){console.error("Excel export",e);setNotice("تعذر إنشاء ملف Excel.");}
  }
  async function exportPdf(){
