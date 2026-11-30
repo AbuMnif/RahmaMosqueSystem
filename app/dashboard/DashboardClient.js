@@ -120,7 +120,7 @@ async function prepareOffline(profile, onProgress) {
       channel.port1.onmessage = event => event.data?.success
         ? resolve(event.data)
         : reject(new Error(event.data?.error || "تعذر تجهيز صفحات التطبيق."));
-      worker.postMessage({ type: "CACHE_EDUCATIONAL_SHELL" }, [channel.port2]);
+      worker.postMessage({ type: "CACHE_EDUCATIONAL_SHELL", includeTeacherAttendance: isAttendanceManager(profile.role) }, [channel.port2]);
     }),
     new Promise((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة تجهيز صفحات التطبيق.")), 45000)),
   ]);
@@ -153,6 +153,15 @@ export default function DashboardClient({ profile }) {
     lastUpdated: null,
   });
   const [preparing, setPreparing] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
 
   useEffect(() => {
     if (profile.role !== "guardian") return;
@@ -248,7 +257,7 @@ export default function DashboardClient({ profile }) {
           <section className={`offline-dashboard-card offline-${offlineStatus.state}`} aria-live="polite">
             <div className="offline-dashboard-heading">
               <div><span>العمل دون اتصال</span><strong>{offlineStatus.message}</strong></div>
-              <button type="button" onClick={startPreparation} disabled={preparing || !navigator.onLine}>
+              <button type="button" onClick={startPreparation} disabled={preparing || !isOnline}>
                 {preparing ? "جارٍ التجهيز…" : offlineStatus.state === "ready" ? "تحديث البيانات" : "تجهيز الآن"}
               </button>
             </div>
