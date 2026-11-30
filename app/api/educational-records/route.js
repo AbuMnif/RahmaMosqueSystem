@@ -87,7 +87,7 @@ export async function GET() {
     let audit = [];
     let changers = [];
     if (profile.role !== "guardian") {
-      const recordIds = [...(a.data||[]), ...(m.data||[]), ...(e.data||[]), ...(n.data||[]), ...(rr.data||[])].map(x=>x.id);
+      const recordIds = [...a, ...m, ...e, ...n, ...rr].map(x=>x.id);
       audit = recordIds.length ? await fetchAllRows(chunk => admin.from("record_audit_logs").select("id,record_table,record_id,action,changed_by,old_data,new_data,created_at").in("record_id", chunk).order("created_at",{ascending:false}).order("id"), recordIds, {sortKey:"created_at",limit:3000}) : [];
       const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
       changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
