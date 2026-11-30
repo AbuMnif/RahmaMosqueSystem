@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AppHeader from "../../components/AppHeader";
+import { formatDate } from "../../../lib/dates";
 
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, cache: "no-store" });
@@ -60,14 +62,6 @@ export default function StudentsClient({ profile }) {
 
   function studentName(student) {
     return [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" ") || "اسم غير مضاف";
-  }
-
-  function formatDate(value) {
-    if (!value) return "غير محدد";
-    const date = new Date(`${value}T00:00:00`);
-    return Number.isNaN(date.getTime()) ? "غير محدد" : new Intl.DateTimeFormat("ar", {
-      day: "2-digit", month: "2-digit", year: "numeric",
-    }).format(date);
   }
 
   function openEdit(student) {
@@ -131,10 +125,7 @@ export default function StudentsClient({ profile }) {
 
   return (
     <main className="students-page" dir="rtl">
-      <header className="students-header">
-        <a href="/dashboard" className="students-back">العودة إلى لوحة التحكم</a>
-        <div className="students-header-user"><strong>{profile.full_name}</strong><span>{roleName}</span></div>
-      </header>
+      <AppHeader profile={profile} />
 
       <div className="students-content">
         <section className="students-heading">
