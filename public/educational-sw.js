@@ -10,16 +10,17 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("activate", event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith("awn-educational-shell-") && key !== CACHE_NAME).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(self.clients.claim());
 });
 
 async function cachedNavigation(path) {
-  const cache = await caches.open(CACHE_NAME);
-  return (await cache.match(path, { ignoreSearch: true })) || null;
+  const keys = (await caches.keys()).filter(key => key.startsWith("awn-educational-shell-")).reverse();
+  for (const key of keys) {
+    const cache = await caches.open(key);
+    const cached = await cache.match(path, { ignoreSearch: true });
+    if (cached) return cached;
+  }
+  return null;
 }
 
 self.addEventListener("fetch", event => {
