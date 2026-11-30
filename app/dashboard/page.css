@@ -206,10 +206,26 @@
 }
 
 .dashboard-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   text-align: center;
-  padding: 35px 0 5px;
+  padding: 35px 0 8px;
+  color: #89938a;
+  font-size: 11px;
+  line-height: 1.8;
+  opacity: .78;
+}
+
+.dashboard-footer strong {
   color: #89938a;
   font-size: 12px;
+  font-weight: 700;
+}
+
+.dashboard-footer span {
+  display: block;
 }
 
 @media (max-width: 850px) {

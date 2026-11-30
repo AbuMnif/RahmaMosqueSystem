@@ -315,7 +315,12 @@ export default function DashboardClient({ profile }) {
             );
           })}
         </section>
-        <footer className="dashboard-footer">منظومة عَون الإدارية - مسجد التراحم</footer>
+        <footer className="dashboard-footer" aria-label="معلومات المنظومة">
+          <strong>منظومة عَون</strong>
+          <span>رقم الإصدار : 1.19 PR</span>
+          <span>تم التطوير والبرمجة بواسطة محمد حلمي العريفي</span>
+          <span>صُنع في مسجد التراحم ، مدينة الشعب</span>
+        </footer>
       </div>
     </main>
   );
