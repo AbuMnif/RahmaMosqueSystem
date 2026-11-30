@@ -103,7 +103,7 @@ self.addEventListener("message", event => {
       }));
 
       const html = (await Promise.all(pages.map(page => page.clone().text()))).join("\n");
-      const staticAssetUrls = [...html.matchAll(/(?:https?:\\/\\/[^"'\\s<>]+)?\\/_next\\/static\\/[^"'\\s<>\\)]+/g)]
+      const staticAssetUrls = [...html.matchAll(/\/_next\/static\/[^"'\s<>)]*/g)].map(match => new URL(match[0], self.location.origin).href);
         .map(match => new URL(match[0], self.location.origin).href);
       const uniqueAssets = [...new Set(staticAssetUrls)];
       const assetResults = await Promise.all(uniqueAssets.map(async assetUrl => {
