@@ -1,10 +1,11 @@
 "use client";
 import AppHeader from "../../components/AppHeader";
 import {useCallback,useEffect,useMemo,useState} from "react";
+import { formatDate } from "../../../lib/dates";
 import ExcelJS from "exceljs";
 
 const empty={title:"",activity_type:"رحلة",activity_date:"",start_time:"",end_time:"",location:"",details:"",response_deadline:"",status:"published"};
-const fmtDate=v=>v?new Date(v+"T00:00:00").toLocaleDateString("ar"): "—";
+const fmtDate=formatDate;
 const fmtTime=v=>v?String(v).slice(0,5):"—";
 const fullName=x=>x.student_name||"طالب";
 
