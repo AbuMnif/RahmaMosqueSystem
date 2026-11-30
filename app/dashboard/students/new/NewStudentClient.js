@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../../../components/AppHeader";
-import AppHeader from "../../../components/AppHeader";
+import { formatDate } from "../../../../lib/dates";
 
 const initialForm = {
   first_name: "",
@@ -158,18 +158,6 @@ export default function NewStudentClient({ profile }) {
     } finally {
       setSaving(false);
     }
-  }
-
-  function formatDate(value) {
-    if (!value) return "غير محدد";
-
-    const date = new Date(`${value}T00:00:00`);
-
-    return new Intl.DateTimeFormat("ar", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(date);
   }
 
   function printReceipt() {
