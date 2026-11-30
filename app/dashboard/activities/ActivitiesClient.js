@@ -1,4 +1,5 @@
 "use client";
+import AppHeader from "../../components/AppHeader";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import ExcelJS from "exceljs";
 
@@ -64,7 +65,7 @@ export default function ActivitiesClient({profile}){
 
  const roleName=profile.role==="admin"?"مدير النظام":profile.role==="supervisor"?"المشرف":"مشرف المنصة";
  return <main className="activities-page" dir="rtl">
- <header className="activities-header"><a href="/dashboard">العودة إلى لوحة التحكم</a><div><strong>{profile.full_name}</strong><small>{roleName}</small></div></header>
+ <AppHeader profile={profile} />
  <div className="activities-wrap">
  <section className="activities-title"><span>إدارة الفعاليات</span><h1>الأنشطة وموافقات أولياء الأمور</h1><p>إنشاء الأنشطة ومتابعة قرارات أولياء الأمور والتقارير.</p></section>
  {readOnly&&<div className="activities-banner">حساب مشرف المنصة مخصص للمشاهدة فقط.</div>}
