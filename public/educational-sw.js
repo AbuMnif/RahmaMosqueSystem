@@ -1,7 +1,9 @@
-const CACHE_NAME = "awn-educational-shell-v1";
+const CACHE_NAME = "awn-educational-shell-v2";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const DASHBOARD_PATH = "/dashboard";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
+const SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH, TEACHER_ATTENDANCE_PATH];
+const LOGIN_PATH = "/login";
 
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
@@ -15,13 +17,16 @@ self.addEventListener("activate", event => {
   })());
 });
 
+async function cachedNavigation(path) {
+  const cache = await caches.open(CACHE_NAME);
+  return (await cache.match(path, { ignoreSearch: true })) || null;
+}
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || request.method !== "GET") return;
 
-  // Cache only immutable Next.js build assets. Never cache API responses,
-  // authenticated data endpoints, or other application sections.
   if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
@@ -34,24 +39,26 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  // The educational page is the only navigational document eligible for
-  // offline fallback. The page's client code enforces the 48-hour local
-  // verification window before displaying locally stored educational data.
-  if (request.mode === "navigate" && (url.pathname === DASHBOARD_PATH || url.pathname === EDUCATIONAL_PATH || url.pathname === TEACHER_ATTENDANCE_PATH || url.pathname === "/")) {
+  if (request.mode === "navigate" && (SHELL_PATHS.includes(url.pathname) || url.pathname === "/")) {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
       try {
         const response = await fetch(request);
-        if (response.ok && [DASHBOARD_PATH, EDUCATIONAL_PATH, TEACHER_ATTENDANCE_PATH].includes(url.pathname)) {
-          // Store a canonical URL without query parameters so links such as
-          // ?tab=teacher_attendance can reuse the same authenticated page shell.
+        // A server redirect to login while offline must not replace the cached,
+        // previously authenticated dashboard with the login screen.
+        const redirectedToLogin = response.redirected && new URL(response.url).pathname === LOGIN_PATH;
+        if (response.ok && !redirectedToLogin && SHELL_PATHS.includes(url.pathname)) {
+          const cache = await caches.open(CACHE_NAME);
           await cache.put(url.pathname, response.clone());
+        }
+        if (redirectedToLogin) {
+          const cached = await cachedNavigation(url.pathname);
+          if (cached) return cached;
         }
         return response;
       } catch {
-        const cached = await cache.match(url.pathname, { ignoreSearch: true });
+        const cached = await cachedNavigation(url.pathname);
         if (cached) return cached;
-        return new Response("لا تتوفر الصفحة المطلوبة دون اتصال على هذا الجهاز. افتحها مرة واحدة أثناء الاتصال بالإنترنت.", {
+        return new Response("لا تتوفر الصفحة المطلوبة دون اتصال على هذا الجهاز. افتح لوحة التحكم أثناء الاتصال لإكمال التجهيز.", {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
@@ -66,19 +73,37 @@ self.addEventListener("message", event => {
   event.waitUntil((async () => {
     try {
       const cache = await caches.open(CACHE_NAME);
-      const paths=[EDUCATIONAL_PATH,TEACHER_ATTENDANCE_PATH];
-      const pages=await Promise.all(paths.map(async path=>{
-        const response=await fetch(new Request(path,{method:"GET",credentials:"include",headers:{Accept:"text/html"},cache:"no-store"}));
-        if(!response.ok||new URL(response.url).pathname!==path||!(response.headers.get("content-type")||"").includes("text/html"))throw new Error("تعذر تجهيز إحدى صفحات التعليم.");
-        await cache.put(path,response.clone());return response;
+      const pages = await Promise.all(SHELL_PATHS.map(async path => {
+        const response = await fetch(new Request(path, {
+          method: "GET",
+          credentials: "include",
+          headers: { Accept: "text/html" },
+          cache: "no-store",
+          redirect: "follow"
+        }));
+        const finalPath = new URL(response.url).pathname;
+        if (!response.ok || finalPath === LOGIN_PATH || !(response.headers.get("content-type") || "").includes("text/html")) {
+          throw new Error(path === DASHBOARD_PATH
+            ? "تعذر حفظ لوحة التحكم على هذا الجهاز."
+            : "تعذر تجهيز إحدى صفحات التعليم.");
+        }
+        await cache.put(path, response.clone());
+        return response;
       }));
-      const html=(await Promise.all(pages.map(page=>page.clone().text()))).join("\n");
-      const assetPaths=[...html.matchAll(/(?:src|href)=["']([^"']*_next\/static\/[^"']+)["']/g)].map(match=>match[1]);
-      const uniqueAssets=[...new Set(assetPaths)].map(value=>new URL(value.replaceAll("&amp;","&"),self.location.origin).href);
-      await Promise.allSettled(uniqueAssets.map(async assetUrl=>{const assetResponse=await fetch(assetUrl,{credentials:"same-origin"});if(assetResponse.ok)await cache.put(assetUrl,assetResponse);}));
-      port.postMessage({ success: true });
+      const html = (await Promise.all(pages.map(page => page.clone().text()))).join("\n");
+      const assetPaths = [...html.matchAll(/(?:src|href)=["']([^"']*_next\/static\/[^"']+)["']/g)].map(match => match[1]);
+      const uniqueAssets = [...new Set(assetPaths)].map(value => new URL(value.replaceAll("&amp;", "&"), self.location.origin).href);
+      const assetResults = await Promise.all(uniqueAssets.map(async assetUrl => {
+        const existing = await cache.match(assetUrl);
+        if (existing) return true;
+        const response = await fetch(assetUrl, { credentials: "same-origin" });
+        if (!response.ok) throw new Error("تعذر تنزيل أحد ملفات التطبيق اللازمة للعمل دون اتصال.");
+        await cache.put(assetUrl, response);
+        return true;
+      }));
+      port.postMessage({ success: true, pageCount: pages.length, assetCount: assetResults.length });
     } catch (error) {
-      port.postMessage({ success: false, error: error?.message || "تعذر تجهيز الصفحة للعمل دون إنترنت." });
+      port.postMessage({ success: false, error: error?.message || "تعذر تجهيز التطبيق للعمل دون إنترنت." });
     }
   })());
 });
