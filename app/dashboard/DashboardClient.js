@@ -154,9 +154,14 @@ export default function DashboardClient({ profile }) {
   });
   const [preparing, setPreparing] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [offlineNoticeDismissed, setOfflineNoticeDismissed] = useState(false);
 
   useEffect(() => {
-    const update = () => setIsOnline(navigator.onLine);
+    const update = () => {
+      const online = navigator.onLine;
+      setIsOnline(online);
+      if (online) setOfflineNoticeDismissed(false);
+    };
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -233,6 +238,12 @@ export default function DashboardClient({ profile }) {
 
   const items = modules[profile.role] || [];
   const isPlatformSupervisor = profile.role === "platform_supervisor";
+  const offlineSyncNotice = !isOnline && !offlineNoticeDismissed ? (
+    <div className="offline-sync-notice" role="status" aria-live="polite">
+      <span>لا يوجد إنترنت، ستتم المزامنة عند الاتصال بالإنترنت.</span>
+      <button type="button" onClick={() => setOfflineNoticeDismissed(true)} aria-label="إخفاء إشعار عدم الاتصال">×</button>
+    </div>
+  ) : null;
   const offlineRemaining = offlineStatus.expiresAt
     ? Math.max(0, Math.ceil((offlineStatus.expiresAt - Date.now()) / 3600000))
     : null;
@@ -241,6 +252,7 @@ export default function DashboardClient({ profile }) {
     return (
       <main className="dashboard-page" dir="rtl">
         <AppHeader profile={profile} />
+        {offlineSyncNotice}
         <div className="dashboard-content">
           <section className="offline-dashboard-card offline-not-ready">
             <div className="offline-dashboard-heading">
@@ -255,6 +267,7 @@ export default function DashboardClient({ profile }) {
   return (
     <main className="dashboard-page" dir="rtl">
       <AppHeader profile={profile} />
+        {offlineSyncNotice}
       <div className="dashboard-content">
         <section className="dashboard-welcome">
           <div>
@@ -317,7 +330,7 @@ export default function DashboardClient({ profile }) {
         </section>
         <footer className="dashboard-footer" aria-label="معلومات المنظومة">
           <strong>منظومة عَون</strong>
-          <span>رقم الإصدار : 1.21 PR</span>
+          <span>رقم الإصدار : 1.22</span>
           <span>تم التطوير والبرمجة بواسطة محمد حلمي العريفي</span>
           <span>صُنع في مسجد التراحم ، مدينة الشعب</span>
         </footer>
