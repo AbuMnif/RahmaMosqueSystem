@@ -1,4 +1,4 @@
-const CACHE_NAME = "awn-educational-shell-v4";
+const CACHE_NAME = "awn-educational-shell-v5";
 const DASHBOARD_PATH = "/dashboard";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
@@ -103,7 +103,7 @@ self.addEventListener("message", event => {
       }));
 
       const html = (await Promise.all(pages.map(page => page.clone().text()))).join("\n");
-      const staticAssetUrls = [...html.matchAll(/\/_next\/static\/[^"'\s<>)]*/g)].map(match => new URL(match[0], self.location.origin).href);
+      const staticAssetUrls = [...html.matchAll(/\/_next\/static\/[^"'\s<>)]*/g)]
         .map(match => new URL(match[0], self.location.origin).href);
       const uniqueAssets = [...new Set(staticAssetUrls)];
       const assetResults = await Promise.all(uniqueAssets.map(async assetUrl => {
