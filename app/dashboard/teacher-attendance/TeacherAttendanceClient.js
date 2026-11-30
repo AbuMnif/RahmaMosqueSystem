@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
+import { exportWorkbook } from "../../../lib/exportUtils";
 import AppHeader from "../../components/AppHeader";
 import { formatDate as sharedFormatDate } from "../../../lib/dates";
 import {enqueueEducationalOperation,listEducationalOperations,acknowledgeEducationalOperations,updateEducationalOperationStatus,readEducationalOfflineMeta,saveEducationalOfflineMeta} from "../../../lib/educationalOfflineStore";
@@ -49,17 +50,13 @@ export default function TeacherAttendanceClient({profile}){
   }catch(e){E(e.message)}finally{S(false)}
  }
  async function exportExcel(){
-  const ExcelJS=(await import("exceljs")).default;
   const rows=[...filteredRecords].sort((a,b)=>String(b.attendance_date).localeCompare(String(a.attendance_date)));
-  const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون";wb.created=new Date();
-  const summary=wb.addWorksheet("الملخص",{views:[{rightToLeft:true}]});
-  summary.columns=[{header:"البيان",key:"label",width:28},{header:"العدد",key:"value",width:18}];
-  summary.addRows([["إجمالي سجلات التحضير",rows.length],["عدد المعلمين",teachers.length],["الحضور",rows.filter(x=>x.status==="present").length],["الغياب",rows.filter(x=>x.status==="absent").length],["تاريخ التصدير",sharedFormatDate(today())]]);
-  const detail=wb.addWorksheet("سجلات التحضير",{views:[{rightToLeft:true}]});
-  detail.columns=[{header:"التاريخ",key:"date",width:16},{header:"اسم المعلم",key:"teacher",width:32},{header:"الحالة",key:"status",width:16},{header:"الملاحظات",key:"notes",width:45}];
-  rows.forEach(r=>detail.addRow({date:sharedFormatDate(r.attendance_date),teacher:r.teacher_name||teachers.find(t=>t.id===r.teacher_id)?.full_name||"—",status:r.status==="present"?"حاضر":"غائب",notes:r.notes||"—"}));
-  for(const sheet of [summary,detail]){sheet.getRow(1).font={bold:true,color:{argb:"FFFFFFFF"}};sheet.getRow(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF174C35"}};sheet.eachRow(row=>row.alignment={vertical:"middle",horizontal:"right",wrapText:true});sheet.autoFilter={from:"A1",to:sheet.getRow(1).lastCell.address};sheet.views=[{state:"frozen",ySplit:1,rightToLeft:true}];}
-  const buffer=await wb.xlsx.writeBuffer();const blob=new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});downloadFile(blob,"تحضير-المعلمين.xlsx");
+  const detail=rows.map(r=>({date:r.attendance_date,teacher:r.teacher_name||teachers.find(t=>t.id===r.teacher_id)?.full_name||"—",status:r.status==="present"?"حاضر":"غائب",notes:r.notes||"—"}));
+  const summary=[{label:"إجمالي سجلات التحضير",value:rows.length},{label:"عدد المعلمين",value:teachers.length},{label:"الحضور",value:rows.filter(x=>x.status==="present").length},{label:"الغياب",value:rows.filter(x=>x.status==="absent").length},{label:"تاريخ التصدير",value:sharedFormatDate(today())}];
+  try{await exportWorkbook({filename:"تحضير-المعلمين",title:"تحضير المعلمين",sheets:[
+   {name:"سجلات التحضير",title:"سجلات تحضير المعلمين",columns:[{header:"التاريخ",key:"date",type:"date"},{header:"اسم المعلم",key:"teacher"},{header:"الحالة",key:"status"},{header:"الملاحظات",key:"notes"}],rows:detail},
+   {name:"الملخص",title:"ملخص تحضير المعلمين",columns:[{header:"البيان",key:"label"},{header:"العدد / القيمة",key:"value"}],rows:summary}
+  ]});Q("تم تنزيل ملف Excel كامل ومنسق.");}catch(e){console.error("Excel export",e);Q("تعذر إنشاء ملف Excel.");}
  }
  async function exportPdf(){
   const rows=[...filteredRecords].sort((a,b)=>String(b.attendance_date).localeCompare(String(a.attendance_date)));
