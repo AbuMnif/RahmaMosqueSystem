@@ -310,7 +310,7 @@ export async function PATCH(request) {
     const changedClass=Object.prototype.hasOwnProperty.call(body,"class_id");
     let afterClass=null;
     if(changedClass&&validatedClass){const {data}=await ctx.admin.from("classes").select("id,name").eq("id",validatedClass.id).maybeSingle();afterClass=data;}
-    await writeStudentAudit(ctx.admin,ctx.profile,changedClass?"transfer":"update",id,[afterStudent.first_name,afterStudent.middle_name,afterStudent.last_name].filter(Boolean).join(" "),current,{...afterStudent,class_id:afterClass?.id||(changedClass?null:undefined),class_name:afterClass?.name||null});
+    await writeStudentAudit(ctx.admin,ctx.profile,changedClass?"transfer":"update",id,[afterStudent.first_name,afterStudent.middle_name,afterStudent.last_name].filter(Boolean).join(" "),beforeSnapshot,{...afterStudent,class_id:afterClass?.id||(changedClass?null:undefined),class_name:afterClass?.name||null});
     return NextResponse.json({ success: true, message: "تم تحديث بيانات الطالب." });
   } catch (error) {
     console.error("PATCH students error:", error);
