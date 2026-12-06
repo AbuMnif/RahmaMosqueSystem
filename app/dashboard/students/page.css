@@ -662,3 +662,8 @@
   .student-edit-notes { grid-column: auto; }
   .student-edit-actions { flex-direction: column; }
 }
+
+.students-audit-section { margin-top: 24px; }
+.students-audit-section details { min-width: 90px; }
+.students-audit-section summary { color: var(--students-green); cursor: pointer; font-weight: 700; }
+.students-audit-section pre { max-width: 260px; max-height: 220px; overflow: auto; white-space: pre-wrap; direction: ltr; text-align: left; font: 11px/1.6 monospace; }

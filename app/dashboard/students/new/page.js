@@ -24,7 +24,7 @@ export default async function NewStudentPage() {
   if (
     profileError ||
     !profile?.is_active ||
-    !["admin", "supervisor", "platform_supervisor"].includes(profile.role)
+    !["admin", "supervisor", "platform_supervisor", "teacher"].includes(profile.role)
   ) {
     redirect("/dashboard");
   }

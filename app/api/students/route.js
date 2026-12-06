@@ -14,12 +14,16 @@ async function getManager() {
     .from("profiles").select("id, full_name, role, is_active").eq("id", user.id).maybeSingle();
 
   if (profileError || !profile || !profile.is_active ||
-      !["admin", "supervisor", "platform_supervisor"].includes(profile.role)) {
+      !["admin", "supervisor", "platform_supervisor", "teacher"].includes(profile.role)) {
     return { error: "ليس لديك صلاحية تنفيذ هذه العملية.", status: 403 };
   }
   return { admin, profile };
 }
 
+async function writeStudentAudit(admin, profile, action, studentId, studentName, beforeData, afterData) {
+ const { error } = await admin.from("student_management_audit_log").insert({student_id:studentId||null,student_name:studentName||"طالب غير معروف",actor_id:profile.id,actor_name:profile.full_name||"مستخدم",actor_role:profile.role,action,before_data:beforeData||null,after_data:afterData||null});
+ if(error) throw error;
+}
 function denyPlatformSupervisor(profile) {
   return profile.role === "platform_supervisor"
     ? NextResponse.json({ error: "حساب مشرف المنصة مخصص للمشاهدة فقط." }, { status: 403 })
@@ -206,6 +210,7 @@ export async function POST(request) {
       }
     }
 
+    await writeStudentAudit(ctx.admin,ctx.profile,"create",student.id,[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" "),null,{...student,class_id:selectedClass?.id||null,class_name:selectedClass?.name||null});
     return NextResponse.json({
       success: true,
       student,
@@ -238,9 +243,14 @@ export async function PATCH(request) {
     if (!id) return NextResponse.json({ error: "معرّف الطالب مطلوب." }, { status: 400 });
 
     const { data: current, error: currentError } = await ctx.admin.from("students")
-      .select("id, guardian_id").eq("id", id).maybeSingle();
+      .select("id, first_name, middle_name, last_name, birth_date, gender, guardian_id, notes, is_active").eq("id", id).maybeSingle();
     if (currentError) throw currentError;
     if (!current) return NextResponse.json({ error: "الطالب غير موجود." }, { status: 404 });
+    const { data: previousEnrollment, error: previousEnrollmentError } = await ctx.admin.from("student_enrollments")
+      .select("class_id, classes(name)").eq("student_id", id).is("end_date", null)
+      .order("start_date", { ascending: false }).limit(1).maybeSingle();
+    if (previousEnrollmentError) throw previousEnrollmentError;
+    const beforeSnapshot = { ...current, class_id: previousEnrollment?.class_id || null, class_name: previousEnrollment?.classes?.name || null };
 
     const clean = value => String(value || "").trim();
     const updates = {
@@ -295,6 +305,12 @@ export async function PATCH(request) {
       }
     }
 
+    const {data:afterStudent,error:afterError}=await ctx.admin.from("students").select("id,first_name,middle_name,last_name,birth_date,gender,guardian_id,notes,is_active").eq("id",id).single();
+    if(afterError) throw afterError;
+    const changedClass=Object.prototype.hasOwnProperty.call(body,"class_id");
+    let afterClass=null;
+    if(changedClass&&validatedClass){const {data}=await ctx.admin.from("classes").select("id,name").eq("id",validatedClass.id).maybeSingle();afterClass=data;}
+    await writeStudentAudit(ctx.admin,ctx.profile,changedClass?"transfer":"update",id,[afterStudent.first_name,afterStudent.middle_name,afterStudent.last_name].filter(Boolean).join(" "),beforeSnapshot,{...afterStudent,class_id:afterClass?.id||(changedClass?null:undefined),class_name:afterClass?.name||null});
     return NextResponse.json({ success: true, message: "تم تحديث بيانات الطالب." });
   } catch (error) {
     console.error("PATCH students error:", error);
@@ -314,7 +330,7 @@ export async function DELETE(request) {
     if (!id) return NextResponse.json({ error: "معرّف الطالب مطلوب." }, { status: 400 });
 
     const { data: student, error: studentError } = await ctx.admin.from("students")
-      .select("id, is_active").eq("id", id).maybeSingle();
+      .select("id, first_name, middle_name, last_name, birth_date, gender, guardian_id, notes, is_active").eq("id", id).maybeSingle();
     if (studentError) throw studentError;
     if (!student) return NextResponse.json({ error: "الطالب غير موجود." }, { status: 404 });
 
@@ -326,6 +342,7 @@ export async function DELETE(request) {
       if (data?.length) { hasHistory = true; break; }
     }
 
+    const studentName=[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ");
     if (hasHistory) {
       const today = new Date().toISOString().slice(0, 10);
       const { error: enrollmentError } = await ctx.admin.from("student_enrollments")
@@ -333,6 +350,7 @@ export async function DELETE(request) {
       if (enrollmentError) throw enrollmentError;
       const { error } = await ctx.admin.from("students").update({ is_active: false }).eq("id", id);
       if (error) throw error;
+      await writeStudentAudit(ctx.admin,ctx.profile,"archive",id,studentName,student,{...student,is_active:false});
       return NextResponse.json({ success: true, archived: true, message: "للطلاب سجلات تعليمية محفوظة؛ تم إيقاف الطالب وأرشفة حسابه مع الاحتفاظ بسجلاته." });
     }
 
@@ -340,6 +358,7 @@ export async function DELETE(request) {
     if (enrollmentError) throw enrollmentError;
     const { error } = await ctx.admin.from("students").delete().eq("id", id);
     if (error) throw error;
+    await writeStudentAudit(ctx.admin,ctx.profile,"delete",id,studentName,student,null);
     return NextResponse.json({ success: true, archived: false, message: "تم حذف حساب الطالب." });
   } catch (error) {
     console.error("DELETE students error:", error);

@@ -28,6 +28,7 @@ export default function StudentsClient({ profile }) {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [audit, setAudit] = useState([]);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -40,6 +41,8 @@ export default function StudentsClient({ profile }) {
       setStudents(Array.isArray(studentData.students) ? studentData.students : []);
       setClasses(Array.isArray(options.classes) ? options.classes : []);
       setGuardians(Array.isArray(options.guardians) ? options.guardians : []);
+      const auditData = await request("/api/students/audit");
+      setAudit(Array.isArray(auditData.entries) ? auditData.entries : []);
     } catch (err) {
       setError(err.message || "تعذر تحميل بيانات الطلاب.");
     } finally {
@@ -179,6 +182,10 @@ export default function StudentsClient({ profile }) {
               </table>
             </div>
           )}
+        </section>
+        <section className="students-list-section students-audit-section">
+          <div className="students-list-heading"><div><h2>سجل تغييرات إدارة الطلاب</h2><p>سجل توثيقي للعمليات، للعرض فقط ولا يمكن تعديله من هذه الصفحة.</p></div></div>
+          {!audit.length ? <div className="students-message">لا توجد عمليات مسجلة حتى الآن.</div> : <div className="students-table-wrapper"><table className="students-table"><thead><tr><th>التاريخ والوقت</th><th>المنفذ</th><th>العملية</th><th>الطالب</th><th>قبل التعديل</th><th>بعد التعديل</th></tr></thead><tbody>{audit.map(entry => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString("ar")}</td><td>{entry.actor_name}</td><td>{{create:"إضافة",update:"تعديل",transfer:"نقل بين الحلقات",archive:"أرشفة",delete:"حذف"}[entry.action]||entry.action}</td><td>{entry.student_name}</td><td><details><summary>عرض</summary><pre>{entry.before_data?JSON.stringify(entry.before_data,null,2):"—"}</pre></details></td><td><details><summary>عرض</summary><pre>{entry.after_data?JSON.stringify(entry.after_data,null,2):"—"}</pre></details></td></tr>)}</tbody></table></div>}
         </section>
         <footer className="students-footer">منظومة عَون الإدارية - مسجد التراحم</footer>
       </div>
