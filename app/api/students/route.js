@@ -246,6 +246,11 @@ export async function PATCH(request) {
       .select("id, first_name, middle_name, last_name, birth_date, gender, guardian_id, notes, is_active").eq("id", id).maybeSingle();
     if (currentError) throw currentError;
     if (!current) return NextResponse.json({ error: "الطالب غير موجود." }, { status: 404 });
+    const { data: previousEnrollment, error: previousEnrollmentError } = await ctx.admin.from("student_enrollments")
+      .select("class_id, classes(name)").eq("student_id", id).is("end_date", null)
+      .order("start_date", { ascending: false }).limit(1).maybeSingle();
+    if (previousEnrollmentError) throw previousEnrollmentError;
+    const beforeSnapshot = { ...current, class_id: previousEnrollment?.class_id || null, class_name: previousEnrollment?.classes?.name || null };
 
     const clean = value => String(value || "").trim();
     const updates = {
