@@ -31,7 +31,7 @@ export async function GET() {
     if (
       profileError ||
       !profile?.is_active ||
-      !["admin", "supervisor", "platform_supervisor"].includes(profile.role)
+      !["admin", "supervisor", "platform_supervisor", "teacher"].includes(profile.role)
     ) {
       return NextResponse.json(
         { error: "ليس لديك صلاحية." },
