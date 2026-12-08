@@ -94,9 +94,17 @@ export default function MaintenanceOverlay() {
           border-radius: 9px;
           background: #ffb7b7;
         }
+        .awn-maintenance-credit {
+          margin: 0;
+          color: rgba(255, 235, 235, .48);
+          font-size: 12px;
+          font-weight: 500;
+          letter-spacing: .04em;
+        }
         @media (max-width: 480px) {
           .awn-maintenance-content { gap: 17px; }
           .awn-maintenance-copy { line-height: 1.9; }
+          .awn-maintenance-credit { font-size: 11px; }
         }
       `}</style>
       <div className="awn-maintenance-overlay" role="alertdialog" aria-modal="true" aria-labelledby="awn-maintenance-title" aria-describedby="awn-maintenance-copy">
@@ -113,6 +121,7 @@ export default function MaintenanceOverlay() {
             نعتذر لكم عن الإزعاج، ونقدّر تفهّمكم.
           </p>
           <span className="awn-maintenance-rule" aria-hidden="true" />
+          <p className="awn-maintenance-credit">محمد حلمي العريفي</p>
         </section>
       </div>
     </>
