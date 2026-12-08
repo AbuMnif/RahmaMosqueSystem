@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import PreviewClient from "./PreviewClient";
+import "./page.css";
 
 export default async function RolePreviewPage({ searchParams }) {
   const params = await searchParams;
