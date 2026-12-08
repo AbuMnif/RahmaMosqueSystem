@@ -1,81 +1,72 @@
 "use client";
-
 import { useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
 import "./page.css";
 
-const roles = {
-  admin: { label: "مدير المنظومة", intro: "إدارة شاملة لأعمال المسجد ومتابعة الأقسام.", modules: [
-    ["إدارة الطلاب","إضافة الطلاب وتحديث بياناتهم وربطهم بأولياء أمورهم"],
-    ["الحلقات والمعلمون","تنظيم الحلقات وتوزيع المعلمين"],
-    ["السجلات التعليمية","الحضور والحفظ والمراجعة والاختبارات"],
-    ["تحضير المعلمين","تسجيل الحضور والغياب والملاحظات"],
-    ["الأنشطة والموافقات","إدارة الأنشطة وموافقات أولياء الأمور"],
-    ["إدارة الحسابات","حسابات المعلمين وأولياء الأمور والصلاحيات"],
-    ["التقارير","مؤشرات الأداء والتقارير"]
-  ]},
-  teacher: { label: "المعلم", intro: "متابعة طلاب حلقاتك وإدارة سجلاتهم التعليمية.", modules: [
-    ["إدارة الطلاب","عرض الطلاب وتحديث بياناتهم"],
-    ["السجل التعليمي","الحضور والحفظ والمراجعة والاختبارات"],
-    ["طلبات التعديل","متابعة طلبات تعديل السجلات"]
-  ]},
-  guardian: { label: "ولي الأمر", intro: "متابعة الأبناء والاطلاع على تقدمهم وأنشطتهم.", modules: [
-    ["أبنائي","متابعة الحضور والحفظ والمراجعة والاختبارات"],
-    ["موافقات الأنشطة","مراجعة الأنشطة والموافقة أو الرفض بالتوقيع"]
-  ]}
-};
+const roleLabels = { teacher: "المعلم", guardian: "ولي الأمر" };
+const fullName = s => [s.first_name,s.middle_name,s.last_name].filter(Boolean).join(" ") || "بدون اسم";
+const date = value => value ? new Date(value + (String(value).length===10 ? "T00:00:00":"")).toLocaleDateString("ar") : "—";
+const status = {present:"حاضر",absent:"غائب",late:"متأخر",excused:"مستأذن",new_memorization:"حفظ جديد",revision:"مراجعة",excellent:"ممتاز",very_good:"جيد جدًا",good:"جيد",acceptable:"مقبول",needs_improvement:"يحتاج متابعة",accepted:"موافق",declined:"غير موافق"};
 
-const sampleStudents = ["أحمد محمد","عبدالله علي","محمد خالد"];
-export default function PreviewClient({ profile, role }) {
-  const [active, setActive] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [search, setSearch] = useState("");
-  const config = roles[role] || roles.teacher;
-  const visibleStudents = useMemo(() => sampleStudents.filter(x => x.includes(search)), [search]);
+function DataTable({ title, rows, columns, empty }) {
+  return <section className="awn-real-panel"><div className="awn-real-panel-head"><h2>{title}</h2><span>{rows.length.toLocaleString("ar")} سجل</span></div>
+    {rows.length ? <div className="awn-real-table-scroll"><table><thead><tr>{columns.map(c=><th key={c.label}>{c.label}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={row.id || i}>{columns.map(c=><td key={c.label}>{c.render(row) ?? "—"}</td>)}</tr>)}</tbody></table></div> : <div className="awn-real-empty">{empty || "لا توجد سجلات فعلية لهذا الحساب."}</div>}
+  </section>;
+}
 
-  function finishDemo(event) {
-    event.preventDefault();
-    setSaved(true);
-    setFormOpen(false);
+export default function PreviewClient({profile,accounts}) {
+  const [role,setRole]=useState("guardian");
+  const [account,setAccount]=useState("");
+  const [payload,setPayload]=useState(null);
+  const [loading,setLoading]=useState(false);
+  const [error,setError]=useState("");
+  const [tab,setTab]=useState("students");
+  const candidates=useMemo(()=>accounts.filter(a=>a.role===role),[accounts,role]);
+  const selected=payload?.target;
+  const data=payload?.data;
+  async function load(e) {
+    e.preventDefault(); if(!account) return;
+    setLoading(true);setError("");setPayload(null);
+    try {
+      const response=await fetch(`/api/role-preview?role=${role}&account=${encodeURIComponent(account)}`,{cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok) throw new Error(result.error || "تعذر تحميل البيانات.");
+      setPayload(result);setTab("students");
+    } catch(err){setError(err.message || "حدث خطأ غير متوقع.");}
+    finally{setLoading(false);}
   }
-
+  const tabs = role==="guardian" ? [["students","الأبناء"],["attendance","الحضور"],["memorization","الحفظ والمراجعة"],["notes","ملاحظات المعلمين"],["activities","الأنشطة والموافقات"]] : [["students","الطلاب"],["classes","الحلقات"],["attendance","الحضور"],["memorization","الحفظ والمراجعة"],["exams","الاختبارات"],["notes","الملاحظات"]];
+  const currentStudents=data?.students||[];
+  const studentName=id=>fullName(currentStudents.find(s=>s.id===id)||{});
+  const classes=data?.classes||[];
+  const className=id=>classes.find(c=>c.class_id===id)?.class_name||"—";
   return <main className="awn-preview" dir="rtl">
-    <AppHeader profile={profile} />
-    <div className="awn-preview-banner">
-      <div><strong>وضع المعاينة التجريبية</strong><span>تعرض الآن واجهة: {config.label}. جميع البيانات تجريبية، ولن يُحفظ أي تغيير.</span></div>
-      <a href="/dashboard">إنهاء المعاينة والعودة لحسابي</a>
-    </div>
+    <AppHeader profile={profile}/>
+    <div className="awn-preview-banner"><div><strong>معاينة بيانات الحسابات الحقيقية</strong><span>قراءة فقط — لا يتم تعديل أو حفظ أي بيانات في حساب الشخص المعروض.</span></div><a href="/dashboard">العودة إلى حسابي</a></div>
     <div className="awn-preview-content">
-      <section className="awn-preview-hero">
-        <span>معاينة الأدوار</span>
-        <h1>مرحبًا، {config.label}</h1>
-        <p>{config.intro}</p>
-        <div className="awn-preview-role-switch">
-          {Object.entries(roles).map(([key, item]) => <a key={key} className={key===role?"selected":""} href={`/dashboard/preview?role=${key}`}>{item.label}</a>)}
-        </div>
+      <section className="awn-preview-hero"><span>معاينة آمنة بصلاحيات الحساب</span><h1>استعراض واجهة المعلم أو ولي الأمر</h1><p>اختر حسابًا نشطًا لعرض بياناته الفعلية المسجلة في منظومة عَون.</p>
+        <form className="awn-real-select" onSubmit={load}>
+          <label>نوع الحساب<select value={role} onChange={e=>{setRole(e.target.value);setAccount("");setPayload(null);setError("");}}><option value="guardian">ولي الأمر</option><option value="teacher">المعلم</option></select></label>
+          <label>الحساب<select value={account} onChange={e=>setAccount(e.target.value)} required><option value="">اختر الحساب</option>{candidates.map(a=><option key={a.id} value={a.id}>{a.full_name} — {a.username}</option>)}</select></label>
+          <button type="submit" disabled={!account||loading}>{loading?"جارٍ تحميل البيانات…":"عرض الحساب الحقيقي"}</button>
+        </form>
+        {!candidates.length&&<p className="awn-real-hint">لا توجد حسابات نشطة من هذا النوع ضمن الحسابات المتاحة.</p>}
       </section>
-      {active ? <section className="awn-preview-workspace">
-        <button className="awn-preview-back" onClick={()=>{setActive("");setFormOpen(false);setSaved(false)}}>العودة إلى الأقسام</button>
-        <div className="awn-preview-section-head"><div><small>مساحة تجريبية</small><h2>{active}</h2></div><span>بيانات توضيحية</span></div>
-        {saved && <div className="awn-preview-success" role="status">تمت التجربة بنجاح — لم يتم حفظ أي بيانات فعلية.</div>}
-        {role === "guardian" ? <div className="awn-preview-list">
-          <article><strong>أحمد محمد</strong><span>الحلقة: الفاروق · الحضور: منتظم</span><small>آخر إنجاز: حفظ سورة الملك</small></article>
-          <article><strong>عبدالله علي</strong><span>الحلقة: النور · الحضور: منتظم</span><small>آخر إنجاز: مراجعة جزء عمّ</small></article>
-          {active.includes("موافقات") && <button onClick={()=>setFormOpen(true)}>تجربة تسجيل الموافقة</button>}
-        </div> : <div className="awn-preview-table-wrap">
-          <div className="awn-preview-toolbar"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث في البيانات التجريبية" /><button onClick={()=>setFormOpen(true)}>تجربة إضافة / تعديل</button></div>
-          <table><thead><tr><th>اسم الطالب</th><th>الحلقة</th><th>الحالة</th><th>إجراء تجريبي</th></tr></thead><tbody>
-          {visibleStudents.map((name,i)=><tr key={name}><td>{name}</td><td>{["الفاروق","النور","الهدى"][i]}</td><td>نشط</td><td><button onClick={()=>setFormOpen(true)}>عرض / تعديل</button></td></tr>)}
-          </tbody></table>
-        </div>}
-        {formOpen && <div className="awn-preview-modal-backdrop" onClick={()=>setFormOpen(false)}><form className="awn-preview-modal" onSubmit={finishDemo} onClick={e=>e.stopPropagation()}>
-          <h3>نموذج تجريبي — {active}</h3><label>الاسم<input defaultValue="أحمد محمد" /></label><label>ملاحظات<textarea defaultValue="بيانات للتجربة فقط" /></label><div><button type="button" className="secondary" onClick={()=>setFormOpen(false)}>إلغاء</button><button type="submit">تجربة الحفظ</button></div>
-        </form></div>}
-      </section> : <section className="awn-preview-grid">
-        {config.modules.map(([title,desc])=><button key={title} className="awn-preview-card" onClick={()=>{setActive(title);setSaved(false)}}><span>قسم تجريبي</span><strong>{title}</strong><p>{desc}</p><b>فتح المعاينة</b></button>)}
-      </section>}
-      <p className="awn-preview-note">هذه بيئة محاكاة مستقلة ببيانات افتراضية؛ لا تتصل بعمليات الحفظ أو التعديل أو الحذف في قاعدة البيانات.</p>
+      {error&&<div className="awn-real-error" role="alert">{error}</div>}
+      {loading&&<div className="awn-real-loading">جارٍ جلب بيانات الحساب من قاعدة البيانات…</div>}
+      {selected&&data&&<>
+        <section className="awn-real-account"><div><small>الحساب المعروض</small><h2>{selected.full_name}</h2><p>{roleLabels[selected.role]} · اسم المستخدم: {selected.username}</p></div><span>وضع القراءة فقط</span></section>
+        <nav className="awn-real-tabs" aria-label="أقسام بيانات الحساب">{tabs.map(([key,label])=><button key={key} className={tab===key?"active":""} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+        {tab==="students"&&<DataTable title={role==="guardian"?"أبنائي":"طلاب الحلقات المسندة"} rows={currentStudents} empty="لا يوجد طلاب مرتبطون بهذا الحساب." columns={[{label:"اسم الطالب",render:s=>fullName(s)},{label:"الحلقة",render:s=>classes.filter(c=>c.student_id===s.id).map(c=>c.class_name).join("، ")||"—"},{label:"تاريخ الميلاد",render:s=>date(s.birth_date)},{label:"الحالة",render:s=>s.is_active?"نشط":"غير نشط"}]}/>}
+        {tab==="classes"&&<DataTable title="الحلقات المسندة للمعلم" rows={classes} columns={[{label:"الحلقة",render:r=>r.class_name},{label:"الطالب المرتبط",render:r=>studentName(r.student_id)}]}/>}
+        {tab==="attendance"&&<DataTable title="سجل الحضور الفعلي" rows={data.attendance} columns={[{label:"الطالب",render:r=>studentName(r.student_id)},{label:"التاريخ",render:r=>date(r.attendance_date)},{label:"الحالة",render:r=>status[r.status]||r.status},{label:"ملاحظات",render:r=>r.notes}]}/>}
+        {tab==="memorization"&&<DataTable title="الحفظ والمراجعة" rows={data.memorization} columns={[{label:"الطالب",render:r=>studentName(r.student_id)},{label:"النوع",render:r=>status[r.record_type]||r.record_type},{label:"السورة",render:r=>r.surah_number},{label:"من آية",render:r=>r.from_ayah},{label:"إلى آية",render:r=>r.to_ayah},{label:"التقييم",render:r=>status[r.verbal_rating]||r.verbal_rating},{label:"التاريخ",render:r=>date(r.record_date)}]}/>}
+        {tab==="notes"&&<DataTable title="ملاحظات المعلمين" rows={data.notes} columns={[{label:"الطالب",render:r=>studentName(r.student_id)},{label:"الملاحظة",render:r=>r.note},{label:"التاريخ",render:r=>date(r.note_date)}]}/>}
+        {tab==="exams"&&<DataTable title="نتائج الاختبارات" rows={data.exams} columns={[{label:"الطالب",render:r=>studentName(r.student_id)},{label:"الاختبار",render:r=>r.exams?.title},{label:"الدرجة",render:r=>r.score},{label:"التاريخ",render:r=>date(r.exams?.exam_date)},{label:"ملاحظات",render:r=>r.notes}]}/>}
+        {tab==="activities"&&<DataTable title="الأنشطة والموافقات" rows={data.activities} columns={[{label:"النشاط",render:r=>r.title},{label:"النوع",render:r=>r.activity_type},{label:"التاريخ",render:r=>date(r.activity_date)},{label:"الموقع",render:r=>r.location},{label:"حالة الموافقة",render:r=>(data.responses.find(x=>x.activity_id===r.id)?.decision && status[data.responses.find(x=>x.activity_id===r.id).decision])||"بانتظار الرد"}]}/>}
+      </>}
+      <p className="awn-preview-note">المعروض مستخرج مباشرة من قاعدة بيانات المنظومة. هذه شاشة استعراض مستقلة للقراءة فقط، ولا تنشئ جلسة دخول بديلة ولا تنفذ أي عملية كتابة.</p>
+      <footer className="dashboard-footer"><strong>منظومة عَون</strong><span>رقم الإصدار : 1.25</span><span>تم التطوير والبرمجة بواسطة محمد حلمي العريفي</span><span>صُنع في مسجد التراحم ، مدينة الشعب</span></footer>
     </div>
   </main>;
 }
