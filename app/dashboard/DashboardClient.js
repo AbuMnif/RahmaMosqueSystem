@@ -331,7 +331,7 @@ export default function DashboardClient({ profile }) {
         </section>
         <footer className="dashboard-footer" aria-label="معلومات المنظومة">
           <strong>منظومة عَون</strong>
-          <span>رقم الإصدار : 1.24</span>
+          <span>رقم الإصدار : 1.23</span>
           <span>تم التطوير والبرمجة بواسطة محمد حلمي العريفي</span>
           <span>صُنع في مسجد التراحم ، مدينة الشعب</span>
         </footer>

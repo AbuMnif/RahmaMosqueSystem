@@ -3,7 +3,6 @@ import {useCallback,useEffect,useMemo,useState} from "react";
 import { exportWorkbook } from "../../../lib/exportUtils";
 import AppHeader from "../../components/AppHeader";
 import { formatDate as sharedFormatDate } from "../../../lib/dates";
-import HijriDateInput from "../../components/HijriDateInput";
 import {enqueueEducationalOperation,listEducationalOperations,acknowledgeEducationalOperations,updateEducationalOperationStatus,readEducationalOfflineMeta,saveEducationalOfflineMeta} from "../../../lib/educationalOfflineStore";
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},formatDate=value=>{if(!value)return "—";const [y,m,d]=String(value).slice(0,10).split("-");return y&&m&&d?`${d}/${m}/${y}`:String(value)},uid=()=>crypto.randomUUID(),key=id=>`awn-teacher-attendance-v1:${id}`;
 async function warm(){
@@ -87,8 +86,8 @@ export default function TeacherAttendanceClient({profile}){
   <section className="ta-status"><span>{typeof navigator!=="undefined"&&navigator.onLine?"متصل":"دون اتصال"}</span><span>بانتظار المزامنة: {queue.pending}</span>{queue.needs_review>0&&<span>تحتاج مراجعة: {queue.needs_review}</span>}{queue.failed>0&&<span>فشلت: {queue.failed}</span>}</section>
   {notice&&<p className="ta-notice">{notice}</p>}{error&&<p className="ta-error">{error}<button onClick={load}>إعادة المحاولة</button></p>}
   <section className="ta-panel"><div className="ta-title"><div><h2>كشف التحضير اليومي</h2><p>حدد التاريخ وسجل حالة كل معلم.</p></div><b>{teachers.length} معلم</b></div>
-   <div className="ta-export-filters"><label>التقرير من تاريخ<HijriDateInput value={from} onChange={e=>F(e.target.value)}/></label><label>إلى تاريخ<HijriDateInput value={to} onChange={e=>U(e.target.value)}/></label><span>عدد السجلات ضمن الفترة: {filteredRecords.length}</span></div>
-   <label className="ta-date">تاريخ التحضير<HijriDateInput value={date} onChange={e=>D(e.target.value)}/></label>
+   <div className="ta-export-filters"><label>التقرير من تاريخ<input type="date" lang="en-GB" dir="ltr" value={from} onChange={e=>F(e.target.value)}/></label><label>إلى تاريخ<input type="date" lang="en-GB" dir="ltr" value={to} onChange={e=>U(e.target.value)}/></label><span>عدد السجلات ضمن الفترة: {filteredRecords.length}</span></div>
+   <label className="ta-date">تاريخ التحضير<input type="date" lang="en-GB" dir="ltr" value={date} onChange={e=>D(e.target.value)}/></label>
    <div className="ta-summary"><span>حضور <b>{present}</b></span><span>غياب <b>{absent}</b></span><span>غير مسجل <b>{teachers.length-present-absent}</b></span></div>
    {loading?<p className="ta-empty">جارٍ تحميل المعلمين...</p>:!teachers.length?<p className="ta-empty">لا توجد حسابات معلمين نشطة.</p>:<div className="ta-list"><div className="ta-head"><span>م</span><span>اسم المعلم</span><span>حاضر</span><span>ملاحظات</span></div>{teachers.map((t,i)=>{const saved=existing[t.id];return <div className="ta-row" key={t.id}><span>{i+1}</span><strong>{t.full_name}</strong><label className="ta-check"><input type="checkbox" disabled={!!saved} checked={saved?saved.status==="present":marks[t.id]!==false} onChange={e=>M(v=>({...v,[t.id]:e.target.checked}))}/><b>{(saved?saved.status==="present":marks[t.id]!==false)?"✓":""}</b></label><input className="ta-note" disabled={!!saved} placeholder="ملاحظة..." value={saved?saved.notes||"":notes[t.id]||""} onChange={e=>N(v=>({...v,[t.id]:e.target.value}))}/>{saved&&<small className="ta-saved">مسجل مسبقًا</small>}</div>})}</div>}
    <button className="ta-save" disabled={saving||loading||teachers.every(t=>!!existing[t.id])} onClick={save}>{saving?"جارٍ الحفظ...":"حفظ تحضير المعلمين"}</button>

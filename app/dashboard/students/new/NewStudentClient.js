@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import AppHeader from "../../../components/AppHeader";
 import { formatDate } from "../../../../lib/dates";
-import HijriDateInput from "../../../components/HijriDateInput";
 
 const initialForm = {
   first_name: "",
@@ -255,7 +254,12 @@ export default function NewStudentClient({ profile }) {
 
                   <label>
                     تاريخ الميلاد
-                    <HijriDateInput name="birth_date" value={form.birth_date} onChange={updateField} />
+                    <input
+                      type="date"
+                      name="birth_date"
+                      value={form.birth_date}
+                      onChange={updateField}
+                    />
                   </label>
 
                   <label>
