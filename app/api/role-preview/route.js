@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServer } from "../../../../lib/supabaseServer";
+import { createSupabaseServer } from "../../../lib/supabaseServer";
 
 const allowedRoles = ["admin", "supervisor", "platform_supervisor"];
 const targetRoles = ["teacher", "guardian"];
