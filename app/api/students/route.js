@@ -260,8 +260,22 @@ export async function PATCH(request) {
       birth_date: body.birth_date || null,
       gender: ["male", "female"].includes(body.gender) ? body.gender : null,
       notes: clean(body.notes) || null,
-      guardian_id: clean(body.guardian_id) || null,
     };
+    // لا نعيد التحقق من ولي الأمر عند تعديل حقل آخر؛ نتحقق فقط عند تغيير الارتباط صراحةً.
+    if (Object.prototype.hasOwnProperty.call(body, "guardian_id")) {
+      const requestedGuardianId = clean(body.guardian_id) || null;
+      if (requestedGuardianId !== current.guardian_id) {
+        if (requestedGuardianId) {
+          const { data: guardian, error } = await ctx.admin.from("profiles")
+            .select("id, role, is_active").eq("id", requestedGuardianId).maybeSingle();
+          if (error) throw error;
+          if (!guardian || guardian.role !== "guardian" || !guardian.is_active) {
+            return NextResponse.json({ error: "حساب ولي الأمر غير صالح. اختر حسابًا نشطًا أو اترك الطالب دون ولي أمر." }, { status: 400 });
+          }
+        }
+        updates.guardian_id = requestedGuardianId;
+      }
+    }
     if (updates.birth_date && !/^\d{4}-\d{2}-\d{2}$/.test(updates.birth_date)) {
       return NextResponse.json({ error: "تاريخ الميلاد غير صالح." }, { status: 400 });
     }
@@ -275,15 +289,6 @@ export async function PATCH(request) {
       }
       validatedClass = data;
     }
-    if (updates.guardian_id) {
-      const { data: guardian, error } = await ctx.admin.from("profiles")
-        .select("id, role, is_active").eq("id", updates.guardian_id).maybeSingle();
-      if (error) throw error;
-      if (!guardian || guardian.role !== "guardian" || !guardian.is_active) {
-        return NextResponse.json({ error: "حساب ولي الأمر غير صالح." }, { status: 400 });
-      }
-    }
-
     const { error: updateError } = await ctx.admin.from("students").update(updates).eq("id", id);
     if (updateError) throw updateError;
 
