@@ -3,6 +3,7 @@ import "./device-responsive.css";
 import "./ui.css";
 import RemoveOfflineSupport from "./components/RemoveOfflineSupport";
 import EducationalServiceWorker from "./components/EducationalServiceWorker";
+import MaintenanceOverlay from "./components/MaintenanceOverlay";
 
 export const metadata = {
   title: "عَون",
@@ -28,5 +29,5 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="ar" dir="rtl"><body><RemoveOfflineSupport /><EducationalServiceWorker />{children}</body></html>;
+  return <html lang="ar" dir="rtl"><body><RemoveOfflineSupport /><EducationalServiceWorker />{children}<MaintenanceOverlay /></body></html>;
 }
