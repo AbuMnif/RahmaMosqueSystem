@@ -73,6 +73,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
             <span>{loggingOut ? "جارٍ الخروج..." : "تسجيل الخروج"}</span>
           </button>
         </div>
+        </div>
       </div>
     </header>
   );
