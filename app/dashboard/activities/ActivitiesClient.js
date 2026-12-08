@@ -2,6 +2,7 @@
 import AppHeader from "../../components/AppHeader";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import { formatDate } from "../../../lib/dates";
+import HijriDateInput from "../../components/HijriDateInput";
 import ExcelJS from "exceljs";
 
 const empty={title:"",activity_type:"رحلة",activity_date:"",start_time:"",end_time:"",location:"",details:"",response_deadline:"",status:"published"};
@@ -74,7 +75,7 @@ export default function ActivitiesClient({profile}){
  <form className="activity-form" onSubmit={submit}>
  <label>اسم النشاط<input required minLength="2" maxLength="160" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="مثال: الرحلة الترفيهية"/></label>
  <label>نوع النشاط<input required value={form.activity_type} onChange={e=>setForm({...form,activity_type:e.target.value})} placeholder="رحلة، مسابقة، لقاء..."/></label>
- <label>التاريخ<input type="date" required value={form.activity_date} onChange={e=>setForm({...form,activity_date:e.target.value})}/></label>
+ <label>التاريخ<HijriDateInput required value={form.activity_date} onChange={e=>setForm({...form,activity_date:e.target.value})}/></label>
  <label>وقت البداية<input type="time" value={form.start_time||""} onChange={e=>setForm({...form,start_time:e.target.value})}/></label>
  <label>وقت النهاية<input type="time" value={form.end_time||""} onChange={e=>setForm({...form,end_time:e.target.value})}/></label>
  <label>الموقع<input value={form.location||""} onChange={e=>setForm({...form,location:e.target.value})} placeholder="موقع إقامة النشاط"/></label>
