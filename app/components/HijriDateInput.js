@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { formatHijriParts, hijriToISO, isoToHijriParts } from "../../lib/dates";
 
 const pad = n => String(n).padStart(2, "0");
@@ -9,6 +9,7 @@ export default function HijriDateInput({ value, onChange, disabled=false, requir
   const [year,setYear] = useState(selected?.year || today.year);
   const [month,setMonth] = useState(selected?.month || today.month);
   const [open,setOpen] = useState(false);
+  useEffect(()=>{if(selected){setText(formatHijriParts(selected));setYear(selected.year);setMonth(selected.month);}else setText("");},[value]);
   const [text,setText] = useState(selected ? formatHijriParts(selected) : "");
   const firstISO = useMemo(()=>hijriToISO(year,month,1),[year,month]);
   const days = useMemo(()=>{
@@ -24,7 +25,7 @@ export default function HijriDateInput({ value, onChange, disabled=false, requir
     const m=/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/.exec(v.trim());
     if(!m)return;
     const iso=hijriToISO(Number(m[3]),Number(m[2]),Number(m[1]));
-    if(iso)onChange?.({target:{name,value:iso}});
+    onChange?.({target:{name,value:iso}});
   }
   return <div className={"awn-hijri-field "+className}>
     {label&&<span className="awn-hijri-label">{label}</span>}
