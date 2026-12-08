@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
 import { formatDate } from "../../../lib/dates";
+import HijriDateInput from "../../components/HijriDateInput";
 
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, cache: "no-store" });
@@ -198,7 +199,7 @@ export default function StudentsClient({ profile }) {
               <label>الاسم الأول<input value={form.first_name} onChange={e => setForm(f => ({...f, first_name:e.target.value}))} /></label>
               <label>الاسم الأوسط<input value={form.middle_name} onChange={e => setForm(f => ({...f, middle_name:e.target.value}))} /></label>
               <label>اسم العائلة<input value={form.last_name} onChange={e => setForm(f => ({...f, last_name:e.target.value}))} /></label>
-              <label>تاريخ الميلاد<input type="date" value={form.birth_date} onChange={e => setForm(f => ({...f, birth_date:e.target.value}))} /></label>
+              <label>تاريخ الميلاد<HijriDateInput value={form.birth_date} onChange={e => setForm(f => ({...f, birth_date:e.target.value}))} /></label>
               <label>الجنس<select value={form.gender} onChange={e => setForm(f => ({...f, gender:e.target.value}))}><option value="">غير محدد</option><option value="male">ذكر</option><option value="female">أنثى</option></select></label>
               <label>الحلقة<select value={form.class_id} onChange={e => setForm(f => ({...f, class_id:e.target.value}))}><option value="">غير مسجل في حلقة</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
               <label>ولي الأمر<select value={form.guardian_id} onChange={e => setForm(f => ({...f, guardian_id:e.target.value}))}><option value="">بدون ولي أمر حاليًا</option>{guardians.map(g => <option key={g.id} value={g.id}>{g.full_name} — {g.username}</option>)}</select></label>
