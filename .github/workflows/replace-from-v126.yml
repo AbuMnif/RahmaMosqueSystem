@@ -19,7 +19,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.REPO_WORKFLOW_TOKEN }}
 
       - name: Extract and replace repository root
         shell: bash
@@ -64,6 +64,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [ -z "${{ secrets.REPO_WORKFLOW_TOKEN }}" ]; then
+            echo "::error::Add a repository Actions secret named REPO_WORKFLOW_TOKEN with Contents and Workflows write access."
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
