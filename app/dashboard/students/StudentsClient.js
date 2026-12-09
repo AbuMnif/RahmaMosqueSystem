@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
-import { formatDate } from "../../../lib/dates";
+import { formatDate, formatDateTime, todayISO } from "../../../lib/dates";
+import DateField from "../../components/ui/DateField";
+import { CloseIcon } from "../../components/ui/Icons";
+import { SkeletonTable } from "../../components/ui/Loaders";
+import { useAppUI } from "../../components/AppUIProvider";
+
 
 async function request(url, options = {}) {
   const response = await fetch(url, { ...options, cache: "no-store" });
@@ -17,6 +22,7 @@ const emptyForm = {
 };
 
 export default function StudentsClient({ profile }) {
+  const ui = useAppUI();
   const isPlatformSupervisor = profile?.role === "platform_supervisor";
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -105,9 +111,11 @@ export default function StudentsClient({ profile }) {
   }
 
   async function deleteStudent(student) {
-    const confirmed = window.confirm(
-      `هل تريد حذف حساب الطالب «${studentName(student)}»؟ إذا كان لديه سجل تعليمي فسيتم أرشفته وإيقافه مع الاحتفاظ بسجلاته.`
-    );
+    const confirmed = await ui.confirm({
+      title: "حذف حساب الطالب",
+      message: `هل تريد حذف حساب الطالب «${studentName(student)}»؟ إذا كان لديه سجل تعليمي فسيتم أرشفته وإيقافه مع الاحتفاظ بسجلاته.`,
+      confirmLabel: "حذف الحساب",
+    });
     if (!confirmed) return;
     setError("");
     setNotice("");
@@ -159,7 +167,7 @@ export default function StudentsClient({ profile }) {
             <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="ابحث عن طالب أو ولي أمر..." aria-label="البحث عن طالب" />
           </div>
 
-          {loading && <div className="students-message">جارٍ تحميل بيانات الطلاب...</div>}
+          {loading && <SkeletonTable rows={6} cols={5} label="جارٍ تحميل بيانات الطلاب" />}
           {!loading && !filteredStudents.length && <div className="students-empty"><h3>{students.length ? "لم يتم العثور على نتائج" : "لا يوجد طلاب مسجلون حتى الآن"}</h3><p>{students.length ? "جرّب عبارة بحث أخرى." : "يمكنك إضافة طالب حتى لو لم تتوفر جميع بياناته بعد."}</p></div>}
 
           {!loading && filteredStudents.length > 0 && (
@@ -185,20 +193,19 @@ export default function StudentsClient({ profile }) {
         </section>
         <section className="students-list-section students-audit-section">
           <div className="students-list-heading"><div><h2>سجل تغييرات إدارة الطلاب</h2><p>سجل توثيقي للعمليات، للعرض فقط ولا يمكن تعديله من هذه الصفحة.</p></div></div>
-          {!audit.length ? <div className="students-message">لا توجد عمليات مسجلة حتى الآن.</div> : <div className="students-table-wrapper"><table className="students-table"><thead><tr><th>التاريخ والوقت</th><th>المنفذ</th><th>العملية</th><th>الطالب</th><th>قبل التعديل</th><th>بعد التعديل</th></tr></thead><tbody>{audit.map(entry => <tr key={entry.id}><td>{new Date(entry.created_at).toLocaleString("ar")}</td><td>{entry.actor_name}</td><td>{{create:"إضافة",update:"تعديل",transfer:"نقل بين الحلقات",archive:"أرشفة",delete:"حذف"}[entry.action]||entry.action}</td><td>{entry.student_name}</td><td><details><summary>عرض</summary><pre>{entry.before_data?JSON.stringify(entry.before_data,null,2):"—"}</pre></details></td><td><details><summary>عرض</summary><pre>{entry.after_data?JSON.stringify(entry.after_data,null,2):"—"}</pre></details></td></tr>)}</tbody></table></div>}
+          {!audit.length ? <div className="students-message">لا توجد عمليات مسجلة حتى الآن.</div> : <div className="students-table-wrapper"><table className="students-table"><thead><tr><th>التاريخ والوقت</th><th>المنفذ</th><th>العملية</th><th>الطالب</th><th>قبل التعديل</th><th>بعد التعديل</th></tr></thead><tbody>{audit.map(entry => <tr key={entry.id}><td><bdi className="awn-date">{formatDateTime(entry.created_at)}</bdi></td><td>{entry.actor_name}</td><td>{{create:"إضافة",update:"تعديل",transfer:"نقل بين الحلقات",archive:"أرشفة",delete:"حذف"}[entry.action]||entry.action}</td><td>{entry.student_name}</td><td><details><summary>عرض</summary><pre>{entry.before_data?JSON.stringify(entry.before_data,null,2):"—"}</pre></details></td><td><details><summary>عرض</summary><pre>{entry.after_data?JSON.stringify(entry.after_data,null,2):"—"}</pre></details></td></tr>)}</tbody></table></div>}
         </section>
-        <footer className="students-footer">منظومة عَون الإدارية - مسجد التراحم</footer>
       </div>
 
       {editing && (
         <div className="student-edit-overlay" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setEditing(false); }}>
           <form className="student-edit-modal" onSubmit={saveStudent}>
-            <div className="student-edit-heading"><div><span>إدارة الطلاب</span><h2>تعديل بيانات الطالب</h2><p>جميع الحقول اختيارية، ويمكن استكمالها لاحقًا.</p></div><button type="button" onClick={() => setEditing(false)} aria-label="إغلاق">×</button></div>
+            <div className="student-edit-heading"><div><span>إدارة الطلاب</span><h2>تعديل بيانات الطالب</h2><p>جميع الحقول اختيارية، ويمكن استكمالها لاحقًا.</p></div><button type="button" onClick={() => setEditing(false)} aria-label="إغلاق"><CloseIcon size={18} /></button></div>
             <div className="student-edit-grid">
               <label>الاسم الأول<input value={form.first_name} onChange={e => setForm(f => ({...f, first_name:e.target.value}))} /></label>
               <label>الاسم الأوسط<input value={form.middle_name} onChange={e => setForm(f => ({...f, middle_name:e.target.value}))} /></label>
               <label>اسم العائلة<input value={form.last_name} onChange={e => setForm(f => ({...f, last_name:e.target.value}))} /></label>
-              <label>تاريخ الميلاد<input type="date" value={form.birth_date} onChange={e => setForm(f => ({...f, birth_date:e.target.value}))} /></label>
+              <label>تاريخ الميلاد<DateField value={form.birth_date} max={todayISO()} onChange={e => setForm(f => ({...f, birth_date:e.target.value}))} /></label>
               <label>الجنس<select value={form.gender} onChange={e => setForm(f => ({...f, gender:e.target.value}))}><option value="">غير محدد</option><option value="male">ذكر</option><option value="female">أنثى</option></select></label>
               <label>الحلقة<select value={form.class_id} onChange={e => setForm(f => ({...f, class_id:e.target.value}))}><option value="">غير مسجل في حلقة</option>{classes.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
               <label>ولي الأمر<select value={form.guardian_id} onChange={e => setForm(f => ({...f, guardian_id:e.target.value}))}><option value="">بدون ولي أمر حاليًا</option>{guardians.map(g => <option key={g.id} value={g.id}>{g.full_name} — {g.username}</option>)}</select></label>

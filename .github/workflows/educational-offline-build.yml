@@ -1,11 +1,10 @@
 name: Build and verify
 
+# فحص البناء قبل الدمج إلى main. المتغيرات أدناه قيم وهمية للبناء فقط وليست أسرارًا.
 on:
   push:
     branches:
-      - feature/educational-offline
-      - fix/ios-educational-offline-launch
-      - fix/offline-dashboard-preload-notifications
+      - "redesign/**"
   pull_request:
     branches:
       - main
@@ -24,4 +23,5 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
-          SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
+          # الاسم الذي يقرأه الكود فعليًا في lib/supabaseAdmin.js
+          SUPABASE_SECRET_KEY1: ci-placeholder-service-role-key

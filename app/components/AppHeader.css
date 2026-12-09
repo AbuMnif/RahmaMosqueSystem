@@ -1,22 +1,90 @@
-/* Header alignment: keep brand, user identity and actions in stable RTL slots. */
-.awn-appbar{width:100%;position:relative;z-index:50}
-.awn-appbar-inner{display:flex;align-items:center;justify-content:space-between;gap:14px;direction:rtl;width:100%;min-width:0}
-.awn-appbar-brand{display:flex;align-items:center;gap:10px;flex:0 0 auto;min-width:0;text-decoration:none}
-.awn-appbar-brand img{width:42px;height:42px;object-fit:contain;flex:0 0 42px}
-.awn-appbar-brand span,.awn-appbar-meta{display:flex;flex-direction:column;min-width:0;gap:3px}
-.awn-appbar-brand strong,.awn-appbar-meta strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.awn-appbar-actions{display:flex;align-items:center;gap:10px;position:relative;min-width:0;flex:0 1 auto}
-.awn-appbar-user{display:flex;align-items:center;gap:10px;min-width:0}
-.awn-appbar-meta{max-width:170px}
-.awn-appbar-avatar{flex:0 0 38px}
-.awn-appbar-logout{flex:0 0 auto;white-space:nowrap}
-.awn-preview-menu-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto;z-index:80}
-.awn-preview-eye{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:48px;min-width:48px;height:48px;min-height:48px;padding:5px 3px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid #d7e3d8;border-radius:13px;background:#fff;color:#174c35;font-family:inherit;font-size:10px;font-weight:700;line-height:1.1;white-space:nowrap;cursor:pointer;box-shadow:0 2px 7px rgba(23,76,53,.06);transition:background .18s,border-color .18s,box-shadow .18s}
-.awn-preview-eye:hover,.awn-preview-eye[aria-expanded="true"]{background:#edf5eb;border-color:#8eaf95;box-shadow:0 3px 12px rgba(23,76,53,.12)}
-.awn-preview-eye:focus-visible{outline:3px solid #9bc79a;outline-offset:3px}.awn-preview-eye svg{display:block;width:23px;height:23px;flex:0 0 23px}
-.awn-preview-menu{position:absolute;top:calc(100% + 9px);right:0;z-index:1000;width:220px;max-width:min(220px,calc(100vw - 28px));padding:9px;background:#fff;border:1px solid #e0e9df;border-radius:14px;box-shadow:0 14px 38px rgba(20,54,35,.18);display:grid;gap:3px;direction:rtl}
-.awn-preview-menu strong{display:block;padding:9px 11px 8px;color:#68756c;font-size:12px;font-weight:700}
-.awn-preview-menu a{display:flex;align-items:center;min-height:43px;padding:10px 12px;border-radius:9px;color:#174c35;text-decoration:none;font-family:inherit;font-size:14px;font-weight:600;transition:background .15s}
-.awn-preview-menu a:hover,.awn-preview-menu a:focus-visible{background:#f0f6ee;outline:none}
-@media(max-width:560px){.awn-appbar-inner{gap:7px}.awn-appbar-brand{gap:6px}.awn-appbar-brand img{width:34px;height:34px;flex-basis:34px}.awn-appbar-actions{gap:6px}.awn-appbar-user{gap:6px}.awn-appbar-meta{max-width:94px;font-size:12px}.awn-appbar-avatar{flex-basis:32px}.awn-appbar-logout{padding-inline:8px;font-size:11px}.awn-preview-eye{width:42px;min-width:42px;height:42px;min-height:42px;border-radius:11px}.awn-preview-eye svg{width:20px;height:20px;flex-basis:20px}.awn-preview-menu{right:auto;left:0;width:205px}}
-@media(max-width:390px){.awn-appbar-brand span small{display:none}.awn-appbar-meta{max-width:76px}.awn-appbar-logout span{font-size:0}.awn-appbar-logout svg{width:19px;height:19px}}
+/* الهيدر الموحد — مصدر التنسيق الوحيد للهيدر (حُذفت قواعده المكررة من ui.css).
+   ارتفاع ثابت على جميع الصفحات: صف واحد على الشاشات العريضة، وصفان بارتفاع ثابت على الهاتف. */
+.awn-appbar{position:sticky;top:var(--awn-preview-offset,0px);z-index:60;width:100%;background:var(--awn-surface);border-bottom:1px solid var(--awn-line);box-shadow:0 1px 10px rgba(23,76,53,.05);padding-top:env(safe-area-inset-top,0px)}
+.awn-appbar-inner{box-sizing:border-box;width:min(1180px,calc(100% - 2 * var(--awn-gutter)));margin-inline:auto;min-height:var(--awn-header-h);display:flex;align-items:center;gap:12px;direction:rtl}
+.awn-appbar-brand{order:1;flex:0 0 auto;display:flex;align-items:center;gap:10px;color:var(--awn-green);text-decoration:none;min-width:0}
+.awn-appbar-brand img{width:42px;height:42px;flex:0 0 42px;object-fit:contain;border-radius:10px;background:#fff}
+.awn-appbar-brand span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.awn-appbar-brand strong{font-size:1rem;line-height:1.2;white-space:nowrap}
+.awn-appbar-brand small{color:var(--awn-muted);font-size:.72rem;line-height:1.2;white-space:nowrap}
+.awn-appbar-back{order:2;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px 0 16px;border:1px solid var(--awn-line-strong);border-radius:999px;background:var(--awn-green-50);color:var(--awn-green);font-size:.82rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:background-color .18s,color .18s,border-color .18s,transform .12s}
+.awn-back-short{display:none}
+.awn-appbar-back:hover{background:var(--awn-green);border-color:var(--awn-green);color:#fff}
+.awn-appbar-back:active{transform:scale(.97)}
+.awn-appbar-user{order:3;margin-inline-start:auto;flex:0 1 auto;display:flex;align-items:center;gap:10px;min-width:0}
+.awn-appbar-avatar{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--awn-green-100);color:var(--awn-green);font-weight:800;font-size:1rem}
+.awn-appbar-meta{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:190px}
+.awn-appbar-meta strong{font-size:.86rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.awn-appbar-meta small{color:var(--awn-muted);font-size:.72rem;line-height:1.2;white-space:nowrap}
+.awn-appbar-actions{order:4;flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.awn-appbar-eye,.awn-appbar-logout{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:0 14px;border:1px solid var(--awn-line-strong);border-radius:12px;background:#fff;color:var(--awn-green);font:inherit;font-size:.8rem;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer;transition:background-color .18s,border-color .18s,box-shadow .18s,transform .12s}
+.awn-appbar-eye:hover,.awn-appbar-logout:hover{background:var(--awn-green-50);border-color:#9bbf9f;box-shadow:0 3px 10px rgba(23,76,53,.1)}
+.awn-appbar-eye:active,.awn-appbar-logout:active{transform:scale(.96)}
+.awn-appbar-eye[aria-expanded="true"]{background:var(--awn-green-100);border-color:#8eaf95}
+.awn-appbar-eye.is-live::after{content:"";position:absolute;top:6px;inset-inline-start:6px;width:8px;height:8px;border-radius:50%;background:var(--awn-green-light);box-shadow:0 0 0 0 rgba(66,200,45,.5);animation:awn-live 2s ease-out infinite}
+.awn-appbar-logout:disabled{opacity:.65;cursor:wait}
+.awn-appbar a:focus-visible,.awn-appbar button:focus-visible{outline:3px solid var(--awn-gold);outline-offset:2px}
+.awn-eye-svg .awn-eye-iris{transition:transform .25s ease}
+.awn-appbar-eye:hover .awn-eye-iris,.awn-appbar-eye:focus-visible .awn-eye-iris{transform:translateX(-1.2px)}
+.awn-eye-svg .awn-eye-lid{transform-origin:12px 12.2px;animation:awn-blink 7s ease-in-out infinite}
+@keyframes awn-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.12)}}
+@keyframes awn-live{0%{box-shadow:0 0 0 0 rgba(66,200,45,.55)}80%,100%{box-shadow:0 0 0 7px rgba(66,200,45,0)}}
+
+/* ----- قائمة العين ----- */
+.awn-pm-layer{position:fixed;inset:0;z-index:200;background:rgba(18,38,27,.38);animation:awn-fade .18s ease both}
+.awn-pm-layer.is-closing{animation:awn-fade-out .16s ease both}
+.awn-pm{position:absolute;top:calc(env(safe-area-inset-top,0px) + var(--awn-preview-offset,0px) + var(--awn-header-h) + 8px);inset-inline-start:max(14px,calc((100vw - 1180px) / 2));width:min(392px,calc(100vw - 28px));max-height:min(560px,calc(100dvh - 110px));display:flex;flex-direction:column;background:#fff;border:1px solid var(--awn-line);border-radius:18px;box-shadow:0 22px 56px rgba(18,38,27,.24);outline:none;overflow:hidden;animation:awn-pop .2s cubic-bezier(.2,.8,.2,1) both;transform-origin:top left}
+.awn-pm-layer.is-closing .awn-pm{animation:awn-pop-out .16s ease both}
+.awn-pm-head{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--awn-line)}
+.awn-pm-head>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.awn-pm-head strong{font-size:.98rem;color:var(--awn-green)}
+.awn-pm-head small{color:var(--awn-muted);font-size:.74rem;line-height:1.5}
+.awn-pm-badge{flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:var(--awn-green-100);color:var(--awn-green)}
+.awn-pm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 16px 0;padding:4px;background:var(--awn-green-50);border-radius:12px}
+.awn-pm-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--awn-muted);font:inherit;font-size:.84rem;font-weight:700;cursor:pointer;transition:background-color .18s,color .18s,box-shadow .18s}
+.awn-pm-tabs button.is-active{background:#fff;color:var(--awn-green);box-shadow:0 1px 5px rgba(23,76,53,.14)}
+.awn-pm-tabs button span{min-width:20px;padding:2px 6px;border-radius:999px;background:var(--awn-green-100);color:var(--awn-green);font-size:.7rem}
+.awn-pm-search{display:flex;align-items:center;gap:8px;margin:10px 16px 0;padding:0 12px;min-height:42px;border:1px solid var(--awn-line-strong);border-radius:11px;background:#fcfdfc;color:var(--awn-muted)}
+.awn-pm-search:focus-within{border-color:var(--awn-green-light);box-shadow:0 0 0 3px rgba(66,200,45,.14)}
+body:has(.awn-appbar) .awn-pm-search input{all:unset;box-sizing:border-box;flex:1;min-width:0;min-height:40px;font-size:.9rem;color:var(--awn-ink)}
+.awn-pm-list{flex:1;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:10px 10px 12px;display:grid;align-content:start;gap:4px}
+.awn-pm-item{display:flex;align-items:center;gap:11px;min-height:56px;padding:8px 10px;border-radius:12px;color:var(--awn-ink);text-decoration:none;transition:background-color .15s,transform .12s}
+.awn-pm-item:hover,.awn-pm-item:focus-visible{background:var(--awn-green-50);outline:none}
+.awn-pm-item:active{transform:scale(.985)}
+.awn-pm-item.is-current{background:var(--awn-green-100)}
+.awn-pm-avatar{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:var(--awn-green-100);color:var(--awn-green);font-weight:800}
+.awn-pm-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.awn-pm-who strong{font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.awn-pm-who small{color:var(--awn-muted);font-size:.74rem}
+.awn-pm-go{flex:0 0 auto;color:var(--awn-muted);transition:transform .15s}
+.awn-pm-item:hover .awn-pm-go{transform:translateX(-3px)}
+.awn-pm-loading{display:grid;gap:8px}
+.awn-pm-loading>div{display:flex;align-items:center;gap:11px;padding:8px 10px}
+.awn-pm-loading span{flex:1;display:grid;gap:7px}
+.awn-pm-empty{padding:28px 14px;text-align:center;color:var(--awn-muted);display:grid;gap:12px;justify-items:center}
+.awn-pm-empty p{margin:0;font-size:.88rem;line-height:1.7}
+.awn-pm-empty.is-error{color:var(--awn-danger)}
+@keyframes awn-pop{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes awn-pop-out{to{opacity:0;transform:translateY(-6px) scale(.98)}}
+@keyframes awn-sheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes awn-sheet-out{to{transform:translateY(100%)}}
+@keyframes awn-fade{from{opacity:0}to{opacity:1}}
+@keyframes awn-fade-out{to{opacity:0}}
+
+/* ----- الهاتف: صفان بارتفاع ثابت (الشعار والإجراءات / بيانات المستخدم والرجوع)، والقائمة كورقة سفلية ----- */
+@media(max-width:720px){
+  .awn-appbar-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand actions" "user back";column-gap:8px;row-gap:0;min-height:0;align-items:center}
+  .awn-appbar-brand{grid-area:brand;min-height:56px}
+  .awn-appbar-actions{grid-area:actions;gap:6px}
+  .awn-appbar-user{grid-area:user;margin:0;min-height:44px;padding-block:2px;border-top:1px solid var(--awn-line);align-self:stretch}
+  .awn-appbar-back{grid-area:back;min-height:36px;padding:0 12px 0 14px;font-size:.78rem;align-self:center;margin-top:4px;margin-bottom:4px}
+  .awn-appbar-meta{max-width:none;gap:1px}
+  .awn-back-long{display:none}.awn-back-short{display:inline}
+  .awn-appbar-avatar{flex-basis:30px;width:30px;height:30px;font-size:.88rem}
+  .awn-appbar-eye,.awn-appbar-logout{min-width:44px;min-height:44px;padding:0 10px}
+  .awn-appbar-eye span,.awn-appbar-logout span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .awn-pm{top:auto;bottom:0;inset-inline:0;width:100%;max-height:min(82dvh,640px);border-radius:20px 20px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);animation:awn-sheet .26s cubic-bezier(.2,.8,.2,1) both}
+  .awn-pm-layer.is-closing .awn-pm{animation:awn-sheet-out .18s ease both}
+}
+@media(min-width:721px) and (max-width:900px){.awn-appbar-back .awn-back-long{display:none}.awn-appbar-back .awn-back-short{display:inline}.awn-appbar-eye span,.awn-appbar-logout span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.awn-appbar-eye,.awn-appbar-logout{min-width:44px;padding:0 10px}}
+@media(max-width:360px){.awn-appbar-brand small{display:none}.awn-appbar-brand strong{font-size:.92rem}}

@@ -1,5 +1,9 @@
 "use client";
 import AppHeader from "../../components/AppHeader";
+import { usePreview } from "../../components/PreviewContext";
+import { AlertIcon } from "../../components/ui/Icons";
+import { SkeletonCards } from "../../components/ui/Loaders";
+import { formatDateLong, formatDateTime, formatTime, localDateISO } from "../../../lib/dates";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -7,7 +11,7 @@ const empty = { students: [], classes: [], attendance: [], memorization: [], exa
 const fullName = (p) => [p?.first_name, p?.middle_name, p?.last_name].filter(Boolean).join(" ") || "بدون اسم";
 const surahs = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
 const surah = (n) => surahs[Number(n) - 1] || "—";
-const dateText = (v) => v ? new Date(v + (String(v).length === 10 ? "T00:00:00" : "")).toLocaleDateString("ar", { year:"numeric", month:"long", day:"numeric" }) : "غير مسجل";
+const dateText = (v) => !v ? "غير مسجل" : formatDateLong(String(v).length === 10 ? v : localDateISO(v));
 const ageText = (birth) => {
   if (!birth) return "غير مسجل";
   const d = new Date(birth + "T00:00:00");
@@ -95,6 +99,7 @@ function SignaturePad({ onChange }) {
 }
 
 function GuardianActivities({ students, onViewed }) {
+  const preview = usePreview();
   const [payload, setPayload] = useState({ activities: [], responses: [] });
   const [selectedByActivity, setSelectedByActivity] = useState({});
   const [signatureByActivity, setSignatureByActivity] = useState({});
@@ -112,7 +117,7 @@ function GuardianActivities({ students, onViewed }) {
       if (!r.ok || !j.success) throw new Error(j.error || "تعذر تحميل الأنشطة.");
       setPayload({ activities: j.activities || [], responses: j.responses || [], children: j.children || [] });
       const unseenIds = (j.activities || []).filter(a => a.is_new).map(a => a.id);
-      if (unseenIds.length) {
+      if (unseenIds.length && !preview.active) {
         fetch("/api/guardian/activities", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -131,7 +136,7 @@ function GuardianActivities({ students, onViewed }) {
       });
     } catch (e) { setFailure(e.message || "تعذر تحميل الأنشطة."); }
     finally { setLoadingActivities(false); }
-  }, [onViewed]);
+  }, [onViewed, preview.active]);
 
   useEffect(() => { refresh(); }, [refresh]);
   const getResponse = (activityId, studentId) => payload.responses.find(x => x.activity_id === activityId && x.student_id === studentId);
@@ -161,7 +166,7 @@ function GuardianActivities({ students, onViewed }) {
     <div className="guardian-activities-heading"><div><span>الأنشطة والفعاليات</span><h2>موافقات الأنشطة</h2><p>اختر الابن لكل نشاط، ثم سجّل الموافقة بالتوقيع أو الرفض بعد التأكيد.</p></div><button type="button" onClick={refresh}>تحديث</button></div>
     {notice && <div className="guardian-activity-alert success" role="status">{notice}</div>}
     {failure && <div className="guardian-activity-alert error" role="alert">{failure}</div>}
-    {loadingActivities ? <div className="guardian-activity-empty">جارٍ تحميل الأنشطة...</div> :
+    {loadingActivities ? <SkeletonCards count={2} label="جارٍ تحميل الأنشطة" /> :
       !payload.activities.length ? <div className="guardian-activity-empty">لا توجد أنشطة منشورة تتطلب ردًا حاليًا.</div> :
       payload.activities.map(activity => {
         const childList = payload.children || students;
@@ -177,7 +182,7 @@ function GuardianActivities({ students, onViewed }) {
             {activity.is_new && <span className="guardian-activity-new">جديد</span>}
             <span className="guardian-response-status pending">{activity.can_respond ? "بانتظار الرد" : "انتهت المهلة"}</span>
           </div>
-          <div className="guardian-activity-meta"><span>التاريخ: {dateText(activity.activity_date)}</span>{activity.start_time && <span>الوقت: {String(activity.start_time).slice(0,5)}{activity.end_time ? " – "+String(activity.end_time).slice(0,5) : ""}</span>}{activity.location && <span>المكان: {activity.location}</span>}{activity.response_deadline && <span>آخر موعد للرد: {new Date(activity.response_deadline).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"})}</span>}</div>
+          <div className="guardian-activity-meta"><span>التاريخ: {dateText(activity.activity_date)}</span>{activity.start_time && <span>الوقت: <bdi className="awn-date">{formatTime(activity.start_time)}{activity.end_time ? " – "+formatTime(activity.end_time) : ""}</bdi></span>}{activity.location && <span>المكان: {activity.location}</span>}{activity.response_deadline && <span>آخر موعد للرد: {formatDateTime(activity.response_deadline)}</span>}</div>
           {activity.details && <p className="guardian-activity-details">{activity.details}</p>}
           <div className="guardian-activity-child guardian-activity-multi">
             <strong>حدد الأبناء المطلوب تسجيل الرد لهم</strong>
@@ -193,7 +198,8 @@ function GuardianActivities({ students, onViewed }) {
             </div>
           </div>
           {selectedChildren.length > 0 && <p className="guardian-previous-response">الأبناء المحددون: <strong>{selectedChildren.map(fullName).join("، ")}</strong></p>}
-          {activity.can_respond && <div className="guardian-activity-actions">
+          {activity.can_respond && preview.active && <p className="awn-notice awn-notice-warn">وضع المعاينة: يظهر لولي الأمر هنا نموذج الموافقة بالتوقيع أو الرفض، ولا يمكن تنفيذه من المعاينة.</p>}
+          {activity.can_respond && !preview.active && <div className="guardian-activity-actions">
             <div className="guardian-signature-title"><strong>التوقيع الإلكتروني للموافقة</strong><small>سيُستخدم التوقيع نفسه لجميع الأبناء المحددين.</small></div>
             <SignaturePad key={activity.id} onChange={v=>setSignatureByActivity(s=>({...s,[activity.id]:v}))} />
             <div className="guardian-decision-buttons">
@@ -204,7 +210,7 @@ function GuardianActivities({ students, onViewed }) {
         </article>;
       })}
     {confirmReject && <div className="guardian-confirm-backdrop" role="presentation"><section className="guardian-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="reject-title">
-      <span className="guardian-confirm-mark">!</span><h3 id="reject-title">تأكيد رفض النشاط</h3>
+      <span className="guardian-confirm-mark"><AlertIcon size={22} /></span><h3 id="reject-title">تأكيد رفض النشاط</h3>
       <p>هل أنت متأكد من رفض هذا النشاط للأبناء المحددين: <strong>{confirmReject.studentNames.join("، ")}</strong>؟</p>
       <p className="guardian-confirm-note">سيتم تسجيل الرفض لهذا الابن فقط، ويمكنك تعديل الرد قبل انتهاء مهلة النشاط.</p>
       <div><button type="button" className="reject" disabled={Boolean(busy)} onClick={()=>submit(confirmReject.activity,"declined",confirmReject.studentIds)}>نعم، تأكيد الرفض</button><button type="button" className="cancel" onClick={()=>setConfirmReject(null)}>تراجع</button></div>
@@ -316,7 +322,7 @@ export default function GuardianDashboardClient({ profile }) {
         </div>}
       </>}
     </div>
-    {loading ? <div className="guardian-state">جارٍ تحميل بيانات الأبناء...</div> : error ? <div className="guardian-state guardian-error">{error}<button onClick={load}>إعادة المحاولة</button></div> : !children.length ? <div className="guardian-state">لا يوجد أبناء مرتبطون بحسابك حاليًا. يرجى مراجعة إدارة المنظومة.</div> : activeSection === "children" ? <>
+    {loading ? <div className="guardian-state"><SkeletonCards count={3} label="جارٍ تحميل بيانات الأبناء" /></div> : error ? <div className="guardian-state guardian-error">{error}<button onClick={load}>إعادة المحاولة</button></div> : !children.length ? <div className="guardian-state">لا يوجد أبناء مرتبطون بحسابك حاليًا. يرجى مراجعة إدارة المنظومة.</div> : activeSection === "children" ? <>
       <section className="guardian-child-picker" id="guardian-child-picker"><div><small>ملفات الأبناء</small><h2>اختر ملف الابن</h2></div><div className="guardian-child-tabs">{children.map(({student})=><button key={student.id} className={student.id===selectedId?"active":""} onClick={()=>setSelectedId(student.id)}>{fullName(student)}</button>)}</div></section>
       {selected && <div className="guardian-content">
         <section className="guardian-profile-card"><div className="guardian-profile-main"><small>ملف الطالب</small><h2>{fullName(selected.student)}</h2><p>الحلقة: <strong>{selected.className}</strong></p><p>المعلم: <strong>{selected.teacherNames.join("، ") || "غير محدد"}</strong></p></div><div className="guardian-birth"><span>تاريخ الميلاد</span><strong>{dateText(selected.student.birth_date)}</strong><span>العمر</span><strong>{ageText(selected.student.birth_date)}</strong></div></section>
@@ -325,7 +331,7 @@ export default function GuardianDashboardClient({ profile }) {
         <section className="guardian-panel"><h3>الحفظ والمراجعة</h3><div className="guardian-table-wrap"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>السورة</th><th>الآيات</th><th>الإتقان</th><th>ملاحظات</th></tr></thead><tbody>{selected.memorization.length?selected.memorization.map(r=><tr key={r.id}><td>{dateText(r.record_date)}</td><td>{r.record_type==="revision"?"مراجعة":"حفظ جديد"}</td><td>{surah(r.surah_number)}</td><td>{r.from_ayah} – {r.to_ayah}</td><td>{rating[r.verbal_rating]||r.verbal_rating||"—"}</td><td>{r.notes||"—"}</td></tr>):<tr><td colSpan="6">لا توجد سجلات حفظ أو مراجعة.</td></tr>}</tbody></table></div></section>
         <section className="guardian-panel"><h3>الاختبارات والنتائج</h3><div className="guardian-table-wrap"><table><thead><tr><th>الاختبار</th><th>التاريخ</th><th>الدرجة</th><th>ملاحظات</th></tr></thead><tbody>{selected.exams.length?selected.exams.map(x=><tr key={x.id}><td>{x.title}</td><td>{dateText(x.exam_date)}</td><td><strong>{x.result.score}</strong> / 100</td><td>{x.result.notes||x.description||"—"}</td></tr>):<tr><td colSpan="4">لا توجد نتائج اختبارات مسجلة.</td></tr>}</tbody></table></div></section>
         <section className="guardian-panel"><h3>ملاحظات المعلم</h3><div className="guardian-notes">{selected.notes.length?selected.notes.map(n=><article key={n.id}><div><strong>{dateText(n.note_date)}</strong><small>{dateText(n.created_at)}</small></div><p>{n.note}</p></article>):<p className="guardian-muted">لا توجد ملاحظات مسجلة.</p>}</div></section>
-        <footer className="guardian-last-update">آخر تحديث للسجلات: <strong>{selected.lastUpdate?new Date(selected.lastUpdate).toLocaleString("ar",{dateStyle:"medium",timeStyle:"short"}):"لا توجد تحديثات مسجلة"}</strong></footer>
+        <footer className="guardian-last-update">آخر تحديث للسجلات: <strong>{selected.lastUpdate?formatDateTime(selected.lastUpdate):"لا توجد تحديثات مسجلة"}</strong></footer>
       </div>}
     </> : null}
 

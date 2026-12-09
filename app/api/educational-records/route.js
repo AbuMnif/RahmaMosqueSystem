@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../lib/previewAccess";
 import { randomUUID } from "crypto";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
 import { fetchAllRows } from "../../../lib/fetchAll";
+import { resolvePreviewTarget } from "../../../lib/previewAccess";
 export const dynamic = "force-dynamic";
 
 async function getContext() {
@@ -58,11 +60,15 @@ const weekDayValues = {
   wednesday:"wednesday", thursday:"thursday", friday:"friday",
 };
 
-export async function GET() {
+export async function GET(request) {
   try {
     const ctx = await getContext();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
-    const { admin, sb, profile } = ctx;
+    const { admin, sb, profile: actor } = ctx;
+    // معاينة حساب معلم/ولي أمر (قراءة فقط): النطاق يُحسب لحساب الهدف، بينما تبقى الجلسة جلسة المدير.
+    const previewTarget = await resolvePreviewTarget(admin, actor, request);
+    if (previewTarget?.error) return NextResponse.json({ error: previewTarget.error }, { status: previewTarget.status });
+    const profile = previewTarget?.profile || actor;
     const scope = await getScope(admin, profile);
     const [classRows, studentRows] = await Promise.all([
       fetchAllRows(() => admin.from("classes").select("id,name,is_active").eq("is_active", true).order("name").order("id"), null),
@@ -92,10 +98,11 @@ export async function GET() {
       const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
       changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
     }
-    return NextResponse.json({ success:true, data:{ profile, readOnly:["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
+    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
   } catch (e) { console.error("Educational records GET", e); return NextResponse.json({ error:"تعذر تحميل بيانات السجل التعليمي." }, { status:500 }); }
 }
 export async function POST(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await getContext();
     if (ctx.error) return NextResponse.json({ error:ctx.error }, { status:ctx.status });

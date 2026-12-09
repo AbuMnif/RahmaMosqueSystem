@@ -1,7 +1,11 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import { exportWorkbook } from "../../../lib/exportUtils";
 import AppHeader from "../../components/AppHeader";
+import DateField from "../../components/ui/DateField";
+import { CheckIcon } from "../../components/ui/Icons";
+import { SkeletonTable } from "../../components/ui/Loaders";
+import { useAppUI } from "../../components/AppUIProvider";
 import { formatDate as sharedFormatDate } from "../../../lib/dates";
 import {enqueueEducationalOperation,listEducationalOperations,acknowledgeEducationalOperations,updateEducationalOperationStatus,readEducationalOfflineMeta,saveEducationalOfflineMeta} from "../../../lib/educationalOfflineStore";
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},formatDate=value=>{if(!value)return "—";const [y,m,d]=String(value).slice(0,10).split("-");return y&&m&&d?`${d}/${m}/${y}`:String(value)},uid=()=>crypto.randomUUID(),key=id=>`awn-teacher-attendance-v1:${id}`;
@@ -10,6 +14,7 @@ async function warm(){
  const ch=new MessageChannel();await Promise.race([new Promise((ok,no)=>{ch.port1.onmessage=e=>e.data?.success?ok():no(Error(e.data?.error||"تعذر تجهيز الصفحات"));w.postMessage({type:"CACHE_EDUCATIONAL_SHELL"},[ch.port2])}),new Promise((_,no)=>setTimeout(()=>no(Error("انتهت مهلة تجهيز الصفحات")),20000))]);
 }
 export default function TeacherAttendanceClient({profile}){
+ const ui=useAppUI(),exportLock=useRef(false);
  const [teachers,T]=useState([]),[records,R]=useState([]),[date,D]=useState(today()),[marks,M]=useState({}),[notes,N]=useState({}),[loading,L]=useState(true),[saving,S]=useState(false),[error,E]=useState(""),[notice,Q]=useState(""),[ready,V]=useState(false),[queue,B]=useState({pending:0,needs_review:0,failed:0}),[from,F]=useState(""),[to,U]=useState("");
  const filteredRecords=useMemo(()=>records.filter(x=>(!from||x.attendance_date>=from)&&(!to||x.attendance_date<=to)),[records,from,to]);
  const existing=useMemo(()=>Object.fromEntries(records.filter(x=>x.attendance_date===date).map(x=>[x.teacher_id,x])),[records,date]);
@@ -50,6 +55,10 @@ export default function TeacherAttendanceClient({profile}){
   }catch(e){E(e.message)}finally{S(false)}
  }
  async function exportExcel(){
+  if(exportLock.current)return;exportLock.current=true;const done=ui.busy("جارٍ تجهيز ملف Excel...");
+  try{await exportExcelInner()}finally{done();exportLock.current=false}
+ }
+ async function exportExcelInner(){
   const rows=[...filteredRecords].sort((a,b)=>String(b.attendance_date).localeCompare(String(a.attendance_date)));
   const detail=rows.map(r=>({date:r.attendance_date,teacher:r.teacher_name||teachers.find(t=>t.id===r.teacher_id)?.full_name||"—",status:r.status==="present"?"حاضر":"غائب",notes:r.notes||"—"}));
   const summary=[{label:"إجمالي سجلات التحضير",value:rows.length},{label:"عدد المعلمين",value:teachers.length},{label:"الحضور",value:rows.filter(x=>x.status==="present").length},{label:"الغياب",value:rows.filter(x=>x.status==="absent").length},{label:"تاريخ التصدير",value:sharedFormatDate(today())}];
@@ -59,6 +68,10 @@ export default function TeacherAttendanceClient({profile}){
   ]});Q("تم تنزيل ملف Excel كامل ومنسق.");}catch(e){console.error("Excel export",e);Q("تعذر إنشاء ملف Excel.");}
  }
  async function exportPdf(){
+  if(exportLock.current)return;exportLock.current=true;const done=ui.busy("جارٍ تجهيز ملف PDF...");
+  try{await exportPdfInner()}finally{done();exportLock.current=false}
+ }
+ async function exportPdfInner(){
   const rows=[...filteredRecords].sort((a,b)=>String(b.attendance_date).localeCompare(String(a.attendance_date)));
   if(!rows.length){Q("لا توجد سجلات ضمن الفترة المحددة لتصديرها.");return}
   let root=null;
@@ -86,10 +99,10 @@ export default function TeacherAttendanceClient({profile}){
   <section className="ta-status"><span>{typeof navigator!=="undefined"&&navigator.onLine?"متصل":"دون اتصال"}</span><span>بانتظار المزامنة: {queue.pending}</span>{queue.needs_review>0&&<span>تحتاج مراجعة: {queue.needs_review}</span>}{queue.failed>0&&<span>فشلت: {queue.failed}</span>}</section>
   {notice&&<p className="ta-notice">{notice}</p>}{error&&<p className="ta-error">{error}<button onClick={load}>إعادة المحاولة</button></p>}
   <section className="ta-panel"><div className="ta-title"><div><h2>كشف التحضير اليومي</h2><p>حدد التاريخ وسجل حالة كل معلم.</p></div><b>{teachers.length} معلم</b></div>
-   <div className="ta-export-filters"><label>التقرير من تاريخ<input type="date" lang="en-GB" dir="ltr" value={from} onChange={e=>F(e.target.value)}/></label><label>إلى تاريخ<input type="date" lang="en-GB" dir="ltr" value={to} onChange={e=>U(e.target.value)}/></label><span>عدد السجلات ضمن الفترة: {filteredRecords.length}</span></div>
-   <label className="ta-date">تاريخ التحضير<input type="date" lang="en-GB" dir="ltr" value={date} onChange={e=>D(e.target.value)}/></label>
+   <div className="ta-export-filters"><label>التقرير من تاريخ<DateField value={from} onChange={e=>F(e.target.value)}/></label><label>إلى تاريخ<DateField value={to} onChange={e=>U(e.target.value)}/></label><span>عدد السجلات ضمن الفترة: {filteredRecords.length}</span></div>
+   <label className="ta-date">تاريخ التحضير<DateField value={date} onChange={e=>D(e.target.value)}/></label>
    <div className="ta-summary"><span>حضور <b>{present}</b></span><span>غياب <b>{absent}</b></span><span>غير مسجل <b>{teachers.length-present-absent}</b></span></div>
-   {loading?<p className="ta-empty">جارٍ تحميل المعلمين...</p>:!teachers.length?<p className="ta-empty">لا توجد حسابات معلمين نشطة.</p>:<div className="ta-list"><div className="ta-head"><span>م</span><span>اسم المعلم</span><span>حاضر</span><span>ملاحظات</span></div>{teachers.map((t,i)=>{const saved=existing[t.id];return <div className="ta-row" key={t.id}><span>{i+1}</span><strong>{t.full_name}</strong><label className="ta-check"><input type="checkbox" disabled={!!saved} checked={saved?saved.status==="present":marks[t.id]!==false} onChange={e=>M(v=>({...v,[t.id]:e.target.checked}))}/><b>{(saved?saved.status==="present":marks[t.id]!==false)?"✓":""}</b></label><input className="ta-note" disabled={!!saved} placeholder="ملاحظة..." value={saved?saved.notes||"":notes[t.id]||""} onChange={e=>N(v=>({...v,[t.id]:e.target.value}))}/>{saved&&<small className="ta-saved">مسجل مسبقًا</small>}</div>})}</div>}
+   {loading?<SkeletonTable rows={5} cols={4} label="جارٍ تحميل المعلمين"/>:!teachers.length?<p className="ta-empty">لا توجد حسابات معلمين نشطة.</p>:<div className="ta-list"><div className="ta-head"><span>م</span><span>اسم المعلم</span><span>حاضر</span><span>ملاحظات</span></div>{teachers.map((t,i)=>{const saved=existing[t.id];return <div className="ta-row" key={t.id}><span>{i+1}</span><strong>{t.full_name}</strong><label className="ta-check"><input type="checkbox" disabled={!!saved} checked={saved?saved.status==="present":marks[t.id]!==false} onChange={e=>M(v=>({...v,[t.id]:e.target.checked}))}/><b>{(saved?saved.status==="present":marks[t.id]!==false)?<CheckIcon size={16}/>:null}</b></label><input className="ta-note" disabled={!!saved} placeholder="ملاحظة..." value={saved?saved.notes||"":notes[t.id]||""} onChange={e=>N(v=>({...v,[t.id]:e.target.value}))}/>{saved&&<small className="ta-saved">مسجل مسبقًا</small>}</div>})}</div>}
    <button className="ta-save" disabled={saving||loading||teachers.every(t=>!!existing[t.id])} onClick={save}>{saving?"جارٍ الحفظ...":"حفظ تحضير المعلمين"}</button>
   </section>
   <section className="ta-panel"><h2>السجلات السابقة</h2><div className="ta-table"><table><thead><tr><th>التاريخ</th><th>المعلم</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody>{filteredRecords.length?filteredRecords.map(r=><tr key={r.id}><td dir="ltr" className="ta-date-cell">{sharedFormatDate(r.attendance_date)}</td><td>{r.teacher_name}</td><td>{r.status==="present"?"حاضر":"غائب"}</td><td>{r.notes||"—"}</td></tr>):<tr><td colSpan="4">لا توجد سجلات سابقة.</td></tr>}</tbody></table></div></section>

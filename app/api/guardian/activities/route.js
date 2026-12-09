@@ -1,16 +1,27 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../../lib/previewAccess";
 import { createSupabaseServer } from "../../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../../lib/supabaseAdmin";
+import { resolvePreviewTarget } from "../../../../lib/previewAccess";
 
 export const dynamic = "force-dynamic";
 
-async function getGuardian() {
+async function getGuardian(request = null) {
   const sb = await createSupabaseServer();
   const { data: { user }, error } = await sb.auth.getUser();
   if (error || !user) return { error: "يجب تسجيل الدخول أولًا.", status: 401 };
   const db = createSupabaseAdmin();
   const { data: profile, error: pe } = await db.from("profiles")
     .select("id,role,is_active").eq("id", user.id).maybeSingle();
+  // معاينة قراءة فقط لحساب ولي أمر من قبل المدير/المشرف (طلبات GET فقط).
+  if (request && !pe && profile?.is_active) {
+    const target = await resolvePreviewTarget(db, profile, request);
+    if (target?.error) return { error: target.error, status: target.status };
+    if (target?.profile) {
+      if (target.profile.role !== "guardian") return { error: "هذه الخدمة متاحة لأولياء الأمور فقط.", status: 403 };
+      return { db, profile: target.profile, preview: true };
+    }
+  }
   if (pe || !profile?.is_active || profile.role !== "guardian")
     return { error: "هذه الخدمة متاحة لأولياء الأمور فقط.", status: 403 };
   return { db, profile };
@@ -18,9 +29,9 @@ async function getGuardian() {
 
 const safeIds = ids => ids.length ? ids : ["00000000-0000-0000-0000-000000000000"];
 
-export async function GET() {
+export async function GET(request) {
   try {
-    const ctx = await getGuardian();
+    const ctx = await getGuardian(request);
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
     const { db, profile } = ctx;
     const childrenResult = await db.from("students")
@@ -65,6 +76,7 @@ export async function GET() {
 }
 
 export async function PATCH(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await getGuardian();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
@@ -106,6 +118,7 @@ function validStrokes(strokes) {
 }
 
 export async function POST(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await getGuardian();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });

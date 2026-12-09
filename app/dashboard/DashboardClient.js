@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
+import { usePreview } from "../components/PreviewContext";
+import { CloseIcon } from "../components/ui/Icons";
+import { formatDateTime } from "../../lib/dates";
 import {
   saveEducationalSnapshot,
   listEducationalOperations,
@@ -142,7 +145,8 @@ async function prepareOffline(profile, onProgress) {
   return { ...meta, queueCount: pending.length + review.length + failed.length };
 }
 
-export default function DashboardClient({ profile }) {
+export default function DashboardClient({ profile, previewMode = false }) {
+  const preview = usePreview();
   const [unreadActivities, setUnreadActivities] = useState(0);
   const [offlineStatus, setOfflineStatus] = useState({
     state: "loading",
@@ -180,6 +184,7 @@ export default function DashboardClient({ profile }) {
   }, [profile.role]);
 
   useEffect(() => {
+    if (previewMode) return undefined; // المعاينة: لا تجهيز ولا قراءة للتخزين المحلي
     let active = true;
     const loadStatus = async () => {
       try {
@@ -242,14 +247,14 @@ export default function DashboardClient({ profile }) {
   const offlineSyncNotice = !isOnline && !offlineNoticeDismissed ? (
     <div className="offline-sync-notice" role="status" aria-live="polite">
       <span>لا يوجد إنترنت، ستتم المزامنة عند الاتصال بالإنترنت.</span>
-      <button type="button" onClick={() => setOfflineNoticeDismissed(true)} aria-label="إخفاء إشعار عدم الاتصال">×</button>
+      <button type="button" onClick={() => setOfflineNoticeDismissed(true)} aria-label="إخفاء إشعار عدم الاتصال"><CloseIcon size={16} /></button>
     </div>
   ) : null;
   const offlineRemaining = offlineStatus.expiresAt
     ? Math.max(0, Math.ceil((offlineStatus.expiresAt - Date.now()) / 3600000))
     : null;
 
-  if (!isOnline && offlineStatus.state !== "ready") {
+  if (!previewMode && !isOnline && offlineStatus.state !== "ready") {
     return (
       <main className="dashboard-page" dir="rtl">
         <AppHeader profile={profile} />
@@ -276,14 +281,14 @@ export default function DashboardClient({ profile }) {
             <h1>مرحبًا، {profile.full_name}</h1>
             <p>نسعد بوجودك في منظومة عَون الإدارية. اختر القسم الذي تريد الاطلاع عليه.</p>
             {isPlatformSupervisor && (
-              <div style={{ marginTop: "18px", padding: "13px 16px", border: "1px solid #d9bd38", borderRadius: "12px", background: "#fffdf2", color: "#66571b", lineHeight: 1.8 }}>
+              <div className="awn-notice awn-notice-warn">
                 حسابك مخصص لمشاهدة بيانات المنظومة. يمكنك استعراض الأقسام وتجربة النماذج، لكن لن يُسمح بحفظ أي تغييرات دائمة.
               </div>
             )}
           </div>
         </section>
 
-        {profile.role !== "guardian" && (
+        {profile.role !== "guardian" && !previewMode && (
           <section className={`offline-dashboard-card offline-${offlineStatus.state}`} aria-live="polite">
             <div className="offline-dashboard-heading">
               <div><span>العمل دون اتصال</span><strong>{offlineStatus.message}</strong></div>
@@ -293,11 +298,11 @@ export default function DashboardClient({ profile }) {
             </div>
             <div className="offline-dashboard-metrics">
               <div><small>حجم البيانات</small><b>{formatBytes(offlineStatus.dataBytes)}</b></div>
-              <div><small>السجلات المحملة</small><b>{offlineStatus.recordCount.toLocaleString("ar")}</b></div>
+              <div><small>السجلات المحملة</small><b>{offlineStatus.recordCount.toLocaleString("en-US")}</b></div>
               <div><small>صلاحية Offline</small><b>{offlineRemaining === null ? "—" : `${offlineRemaining} ساعة`}</b></div>
-              <div><small>عمليات بانتظار المزامنة</small><b>{offlineStatus.queueCount.toLocaleString("ar")}</b></div>
+              <div><small>عمليات بانتظار المزامنة</small><b>{offlineStatus.queueCount.toLocaleString("en-US")}</b></div>
             </div>
-            {offlineStatus.lastUpdated && <small className="offline-dashboard-updated">آخر تجهيز: {new Date(offlineStatus.lastUpdated).toLocaleString("ar")}</small>}
+            {offlineStatus.lastUpdated && <small className="offline-dashboard-updated">آخر تجهيز: {formatDateTime(offlineStatus.lastUpdated)}</small>}
           </section>
         )}
 
@@ -308,11 +313,12 @@ export default function DashboardClient({ profile }) {
 
         <section className="module-grid">
           {items.map(([title, description]) => {
-            const href = moduleLinks[title];
+            const rawHref = moduleLinks[title];
+            const href = previewMode ? preview.linkFor?.(rawHref) : rawHref;
             const isAvailable = Boolean(href);
             return (
               <article className={`module-card ${isAvailable ? "module-card-active" : ""}`} key={title}>
-                <span className="module-status">{isAvailable ? "متاح" : "قريبًا"}</span>
+                <span className="module-status">{isAvailable ? "متاح" : previewMode && rawHref ? "خارج المعاينة" : "قريبًا"}</span>
                 <div className="module-card-title-row">
                   <h3>{title}</h3>
                   {profile.role === "guardian" && title === "موافقات الأنشطة" && unreadActivities > 0 && (
@@ -323,18 +329,12 @@ export default function DashboardClient({ profile }) {
                 </div>
                 <p>{description}</p>
                 <div className="module-card-bottom">
-                  {isAvailable ? <a href={href}>الدخول إلى القسم</a> : "سيتم تفعيل القسم ضمن مراحل البناء"}
+                  {isAvailable ? <a href={href}>الدخول إلى القسم</a> : previewMode && rawHref ? "هذا القسم غير متاح في المعاينة" : "سيتم تفعيل القسم ضمن مراحل البناء"}
                 </div>
               </article>
             );
           })}
         </section>
-        <footer className="dashboard-footer" aria-label="معلومات المنظومة">
-          <strong>منظومة عَون</strong>
-          <span>رقم الإصدار : 1.24</span>
-          <span>تم التطوير والبرمجة بواسطة محمد حلمي العريفي</span>
-          <span>صُنع في مسجد التراحم ، مدينة الشعب</span>
-        </footer>
       </div>
     </main>
   );

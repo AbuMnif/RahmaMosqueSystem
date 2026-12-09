@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../lib/previewAccess";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
 
@@ -86,6 +87,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   let createdAuthUserId = null;
   let createdProfileId = null;
   try {
@@ -232,6 +234,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await getManager();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
@@ -324,6 +327,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await getManager();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });

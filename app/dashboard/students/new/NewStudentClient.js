@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../../../components/AppHeader";
-import { formatDate } from "../../../../lib/dates";
+import { formatDate, todayISO } from "../../../../lib/dates";
+import DateField from "../../../components/ui/DateField";
+import { BrandLoader } from "../../../components/ui/Loaders";
 
 const initialForm = {
   first_name: "",
@@ -188,9 +190,7 @@ export default function NewStudentClient({ profile }) {
   if (loadingOptions) {
     return (
       <main className="new-student-page" dir="rtl">
-        <div className="new-student-loading">
-          جارٍ تحميل بيانات الحلقات...
-        </div>
+        <div className="new-student-loading"><BrandLoader label="جارٍ تحميل بيانات الحلقات" compact /></div>
       </main>
     );
   }
@@ -254,12 +254,7 @@ export default function NewStudentClient({ profile }) {
 
                   <label>
                     تاريخ الميلاد
-                    <input
-                      type="date"
-                      name="birth_date"
-                      value={form.birth_date}
-                      onChange={updateField}
-                    />
+                    <DateField name="birth_date" value={form.birth_date} max={todayISO()} onChange={updateField} />
                   </label>
 
                   <label>

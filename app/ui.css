@@ -1,32 +1,4 @@
-/* عَون — الهيدر الموحد وتوحيد حقول النماذج */
-.awn-appbar{position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid #e5eae3;box-shadow:0 2px 14px rgba(23,76,53,.05);padding-top:env(safe-area-inset-top,0px)}
-.awn-appbar-inner{width:min(1180px,calc(100% - 28px));min-height:70px;margin:0 auto;display:flex;align-items:center;gap:14px}
-.awn-appbar-brand{flex:0 0 auto;display:flex;align-items:center;gap:11px;color:#174c35;text-decoration:none}
-.awn-appbar-brand img{width:44px;height:44px;object-fit:contain;border-radius:10px}
-.awn-appbar-brand span,.awn-appbar-meta{display:flex;flex-direction:column;gap:3px}
-.awn-appbar-brand strong{font-size:16px;line-height:1.2}.awn-appbar-brand small,.awn-appbar-meta small{color:#68756c;font-size:11px}
-.awn-appbar-back{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;border:1px solid #cfe0cb;border-radius:999px;background:#f1f7ee;color:#174c35;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;transition:.2s}
-.awn-appbar-back svg{width:18px;height:18px;flex:0 0 18px}.awn-appbar-back:hover{background:#174c35;border-color:#174c35;color:#fff}
-.awn-appbar-user{margin-inline-start:auto;display:flex;align-items:center;gap:10px;min-width:0}
-.awn-appbar-avatar{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#eaf4e7;color:#174c35;font-weight:700}
-.awn-appbar-meta{min-width:0;max-width:190px}.awn-appbar-meta strong{overflow:hidden;font-size:13px;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
-.awn-appbar-logout{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px;border:1px solid #dce5dc;border-radius:9px;background:#fff;color:#174c35;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-.awn-appbar-logout svg{width:16px;height:16px}.awn-appbar-logout:hover{background:#f1f6ef}.awn-appbar-logout:disabled{opacity:.6;cursor:wait}
-.awn-appbar-back:focus-visible,.awn-appbar-brand:focus-visible,.awn-appbar-logout:focus-visible{outline:3px solid #d9bd38;outline-offset:3px}
-@media(max-width:700px){.awn-appbar-inner{flex-wrap:wrap;gap:10px 8px;padding:9px 0 10px}.awn-appbar-brand img{width:38px;height:38px}.awn-appbar-brand strong{font-size:14px}.awn-appbar-user{order:2;flex:1 0 100%;width:100%;margin:0;justify-content:flex-start}.awn-appbar-logout{margin-inline-start:auto}.awn-appbar-back{order:3;flex:1 0 100%;min-height:44px}.awn-appbar-meta{max-width:110px}}
-@media(max-width:420px){.awn-appbar-meta{display:flex;max-width:150px}.awn-appbar-meta strong{font-size:12px}.awn-appbar-meta small{font-size:10px}.awn-appbar-logout span{display:none}.awn-appbar-logout{padding:0 12px}}
-body:has(.awn-appbar) label,body:has(.awn-appbar) fieldset{min-width:0;max-width:100%}
-body:has(.awn-appbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]):not([type=color]),select,textarea){box-sizing:border-box!important;max-width:100%!important;min-width:0!important;width:100%;min-height:46px;margin-top:0;padding:10px 14px;border:1px solid #dce4da;border-radius:10px;background-color:#fcfdfc;color:#202820;font-family:inherit;font-size:15px;line-height:1.5;outline:none;transition:border-color .2s,box-shadow .2s}
-body:has(.awn-appbar) textarea{min-height:92px;resize:vertical}
-body:has(.awn-appbar) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]),select,textarea):focus{border-color:#42c82d;box-shadow:0 0 0 3px rgba(66,200,45,.12)}
-body:has(.awn-appbar) :is(input,select,textarea)::placeholder{color:#a0aaa1}
-body:has(.awn-appbar) :is(input,select,textarea):disabled{background-color:#f1f4ef;color:#7a857b;cursor:not-allowed}
-body:has(.awn-appbar) select{-webkit-appearance:none;appearance:none;padding-left:40px;padding-right:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23174C35' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 14px center;background-size:16px}
-body:has(.awn-appbar) :is(input[type=date],input[type=time],input[type=month],input[type=week],input[type=datetime-local]){-webkit-appearance:none;appearance:none;display:block;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
-body:has(.awn-appbar) input[type=date]::-webkit-date-and-time-value,body:has(.awn-appbar) input[type=time]::-webkit-date-and-time-value,body:has(.awn-appbar) input[type=datetime-local]::-webkit-date-and-time-value{min-width:0;direction:ltr;text-align:right}
-body:has(.awn-appbar) input[type=date]::-webkit-datetime-edit{padding:0;direction:ltr}
-@media(max-width:680px){body:has(.awn-appbar) :is(input,select,textarea){font-size:16px}}
-.awn-date{display:inline-block;direction:ltr;unicode-bidi:isolate;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* عَون — تنسيقات مساعدة للصفحات (الهيدر والحقول انتقلا إلى AppHeader.css وdesign-system.css) */
 body:has(.awn-appbar) :is(.records-table-wrap,.classes-table-wrap,.students-table-wrapper,.ta-table,.activity-table-wrap){max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 
 /* عناوين الصفحات بعد استبدال الهيدر القديم */

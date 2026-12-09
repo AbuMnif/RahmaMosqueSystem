@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
+import { CloseIcon } from "../../components/ui/Icons";
+import { SkeletonCards } from "../../components/ui/Loaders";
+import { useAppUI } from "../../components/AppUIProvider";
+
 
 export default function ClassesClient({ profile }) {
+  const ui = useAppUI();
   const isPlatformSupervisor =
     profile?.role === "platform_supervisor";
 
@@ -146,11 +151,12 @@ export default function ClassesClient({ profile }) {
 
     const nextState = !item.is_active;
 
-    const confirmed = window.confirm(
-      nextState
-        ? "هل تريد تفعيل هذه الحلقة؟"
-        : "هل تريد إيقاف هذه الحلقة؟ سيبقى سجل الطلاب محفوظًا."
-    );
+    const confirmed = await ui.confirm({
+      title: nextState ? "تفعيل الحلقة" : "إيقاف الحلقة",
+      message: nextState ? "هل تريد تفعيل هذه الحلقة؟" : "هل تريد إيقاف هذه الحلقة؟ سيبقى سجل الطلاب محفوظًا.",
+      confirmLabel: nextState ? "تفعيل" : "إيقاف",
+      danger: !nextState,
+    });
 
     if (!confirmed) return;
 
@@ -240,7 +246,7 @@ export default function ClassesClient({ profile }) {
   }
 
   async function removeAssignment(assignment) {
-    if (!window.confirm("هل تريد إلغاء إسناد هذا المعلم من الحلقة؟")) return;
+    if (!(await ui.confirm({ title: "إلغاء إسناد المعلم", message: "هل تريد إلغاء إسناد هذا المعلم من الحلقة؟", confirmLabel: "إلغاء الإسناد" }))) return;
     try {
       const response = await fetch(`/api/classes?assignment_id=${encodeURIComponent(assignment.id)}`, { method: "DELETE" });
       const result = await response.json();
@@ -414,9 +420,7 @@ export default function ClassesClient({ profile }) {
           />
 
           {loading ? (
-            <div className="classes-empty">
-              جارٍ تحميل الحلقات...
-            </div>
+            <SkeletonCards count={3} label="جارٍ تحميل الحلقات" />
           ) : error && classes.length === 0 ? (
             <div className="classes-empty">
               تعذر تحميل بيانات الحلقات.
@@ -527,7 +531,7 @@ export default function ClassesClient({ profile }) {
       </div>
       {assignmentModal && <div className="classes-modal-backdrop" onClick={() => setAssignmentModal(null)}>
         <form className="classes-assignment-modal" onSubmit={submitAssignment} onClick={event => event.stopPropagation()}>
-          <button type="button" className="classes-modal-close" onClick={() => setAssignmentModal(null)}>×</button>
+          <button type="button" className="classes-modal-close" onClick={() => setAssignmentModal(null)} aria-label="إغلاق"><CloseIcon size={18} /></button>
           <span className="classes-eyebrow">إدارة الإسناد</span>
           <h2>{assignmentModal.assignmentId ? "تعديل أيام التدريس" : "إسناد معلم للحلقة"}</h2>
           <p className="classes-modal-class">{assignmentModal.className}</p>

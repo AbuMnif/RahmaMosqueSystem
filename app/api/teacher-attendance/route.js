@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../lib/previewAccess";
 import { randomUUID } from "crypto";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
@@ -21,6 +22,7 @@ export async function GET(){
  }catch(e){console.error("Teacher attendance GET",e);return NextResponse.json({error:"تعذر تحميل بيانات تحضير المعلمين."},{status:500});}
 }
 export async function POST(request){
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
  try{
   const c=await context();if(c.error)return NextResponse.json({error:c.error},{status:c.status});
   const p=await request.json(),teacherId=String(p.teacher_id||""),date=String(p.attendance_date||"");

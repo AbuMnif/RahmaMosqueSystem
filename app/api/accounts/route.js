@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../lib/previewAccess";
 import { randomUUID } from "crypto";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
@@ -41,6 +42,7 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await access();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });
@@ -72,6 +74,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const ctx = await access();
     if (ctx.error) return NextResponse.json({ error: ctx.error }, { status: ctx.status });

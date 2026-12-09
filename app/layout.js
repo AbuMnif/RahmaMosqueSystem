@@ -1,9 +1,11 @@
 import "./globals.css";
 import "./device-responsive.css";
 import "./ui.css";
+import "./design-system.css";
 import RemoveOfflineSupport from "./components/RemoveOfflineSupport";
 import EducationalServiceWorker from "./components/EducationalServiceWorker";
-import MaintenanceOverlay from "./components/MaintenanceOverlay";
+import AppUIProvider from "./components/AppUIProvider";
+import NavigationProgress from "./components/NavigationProgress";
 
 export const metadata = {
   title: "عَون",
@@ -28,6 +30,26 @@ export const viewport = {
   colorScheme: "light",
 };
 
+// شاشة الفتح تظهر مرة واحدة لكل جلسة؛ هذا السطر يخفيها في الزيارات اللاحقة قبل أول رسم.
+const splashGate = 'try{if(sessionStorage.getItem("awn-splash"))document.documentElement.classList.add("awn-no-splash");else sessionStorage.setItem("awn-splash","1")}catch(e){}';
+
 export default function RootLayout({ children }) {
-  return <html lang="ar" dir="rtl"><body><RemoveOfflineSupport /><EducationalServiceWorker />{children}<MaintenanceOverlay /></body></html>;
+  return <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <body>
+      <script dangerouslySetInnerHTML={{ __html: splashGate }} />
+      <div id="awn-splash" aria-hidden="true">
+        <div className="awn-splash-inner">
+          <img src="/images/mosque-logo.jpg" alt="" width="84" height="84" style={{ borderRadius: 20, background: "#fff", objectFit: "contain" }} />
+          <b>منظومة عَون</b><small>مسجد التراحم</small>
+          <span className="awn-splash-bar" />
+        </div>
+      </div>
+      <AppUIProvider>
+        <RemoveOfflineSupport />
+        <EducationalServiceWorker />
+        <NavigationProgress />
+        {children}
+      </AppUIProvider>
+    </body>
+  </html>;
 }

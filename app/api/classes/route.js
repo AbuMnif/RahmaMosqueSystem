@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rejectPreviewWrite } from "../../../lib/previewAccess";
 import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
 
@@ -162,6 +163,7 @@ async function requireEditor() {
 }
 
 export async function POST(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const manager = await requireEditor();
 
@@ -259,6 +261,7 @@ export async function POST(request) {
 }
 
 export async function PATCH(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const manager = await requireEditor();
 
@@ -382,6 +385,7 @@ export async function PATCH(request) {
 }
 
 export async function DELETE(request) {
+  { const previewBlocked = rejectPreviewWrite(request); if (previewBlocked) return previewBlocked; }
   try {
     const manager = await requireEditor();
     if (manager.error) return NextResponse.json({ error: manager.error }, { status: manager.status });
