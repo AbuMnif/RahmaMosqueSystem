@@ -140,7 +140,7 @@ export async function POST(request) {
       for(const day of days){
         const date=String(day.attendance_date||"");
         const rows=Array.isArray(day.rows)?day.rows:[];
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||rows.length>500)return NextResponse.json({error:"تاريخ أو عدد طلاب غير صالح."},{status:400});
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||rows.length>500)return NextResponse.json({error:"تاريخ أو عدد طلاب غير صالح."},{status:400});
         const enrolled=await admin.from("student_enrollments").select("student_id").eq("class_id",classId).lte("start_date",date).or(`end_date.is.null,end_date.gte.${date}`);
         if(enrolled.error)throw enrolled.error;
         const enrolledIds=new Set((enrolled.data||[]).map(x=>x.student_id));
