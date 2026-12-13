@@ -128,6 +128,45 @@ export async function POST(request) {
       if(saved.error){if(saved.error.code==="23505")return NextResponse.json({error:"يوجد تحضير سابق لهذا المعلم في التاريخ المحدد."},{status:409});throw saved.error;}
       return NextResponse.json({success:true,id:saved.data.id});
     }
+    if (operation === "attendance_month_save") {
+      const classId=String(payload.class_id||"");
+      const days=Array.isArray(payload.days)?payload.days:[];
+      if(!classId||!days.length||days.length>31)return NextResponse.json({error:"بيانات دفتر الشهر غير صحيحة."},{status:400});
+      if(profile.role==="teacher"){
+        const assigned=await admin.from("class_teachers").select("id").eq("class_id",classId).eq("teacher_id",profile.id).maybeSingle();
+        if(assigned.error||!assigned.data)return NextResponse.json({error:"هذه الحلقة غير مسندة إلى حسابك."},{status:403});
+      }
+      let savedCount=0,deletedCount=0;
+      for(const day of days){
+        const date=String(day.attendance_date||"");
+        const rows=Array.isArray(day.rows)?day.rows:[];
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||rows.length>500)return NextResponse.json({error:"تاريخ أو عدد طلاب غير صالح."},{status:400});
+        const enrolled=await admin.from("student_enrollments").select("student_id").eq("class_id",classId).lte("start_date",date).or(`end_date.is.null,end_date.gte.${date}`);
+        if(enrolled.error)throw enrolled.error;
+        const enrolledIds=new Set((enrolled.data||[]).map(x=>x.student_id));
+        for(const item of rows){
+          const studentId=String(item.student_id||"");
+          if(!enrolledIds.has(studentId))return NextResponse.json({error:"يوجد طالب غير مسجل في الحلقة في أحد أيام الشهر."},{status:403});
+          const existing=await admin.from("attendance_records").select("id").eq("class_id",classId).eq("student_id",studentId).eq("attendance_date",date).maybeSingle();
+          if(existing.error)throw existing.error;
+          if(item.status==="delete"){
+            if(existing.data){const removed=await admin.from("attendance_records").delete().eq("id",existing.data.id);if(removed.error)throw removed.error;deletedCount++;}
+            continue;
+          }
+          const status=item.status==="present"?"present":"absent";
+          if(existing.data){
+            const updated=await admin.from("attendance_records").update({status,created_by:profile.id}).eq("id",existing.data.id);
+            if(updated.error)throw updated.error;
+          }else{
+            const inserted=await admin.from("attendance_records").insert({client_operation_id:randomUUID(),student_id:studentId,class_id:classId,created_by:profile.id,attendance_date:date,status,notes:null});
+            if(inserted.error)throw inserted.error;
+          }
+          savedCount++;
+        }
+      }
+      return NextResponse.json({success:true,count:savedCount,deleted:deletedCount});
+    }
+
     if (operation === "attendance_batch") {
       const classId = String(payload.class_id || "");
       const attendanceDate = String(payload.attendance_date || "");
