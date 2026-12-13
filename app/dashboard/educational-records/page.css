@@ -100,3 +100,27 @@
 .records-prep-class-options span{overflow-wrap:anywhere}
 .records-prep-export-footer{padding-top:13px;border-top:1px solid #e8eee5}
 @media(max-width:650px){.records-prep-export{padding:13px}.records-prep-export-heading{align-items:flex-start;flex-direction:column}.records-prep-class-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.records-prep-class-options label{padding:10px 8px;font-size:12px}.records-prep-export-footer{align-items:stretch;flex-direction:column}.records-prep-export-footer .records-export-group{width:100%}}
+
+
+/* Monthly Hijri attendance register */
+.records-month-nav{display:flex;align-items:center;gap:14px;justify-content:center;min-width:220px;padding:8px 12px;border:1px solid var(--records-line);border-radius:12px;background:#fff}
+.records-month-nav strong{color:var(--records-green);font-size:17px;min-width:135px;text-align:center}
+.records-month-nav button{width:34px;height:34px;border:0;border-radius:8px;background:#edf4ed;color:var(--records-green);font-size:25px;cursor:pointer}
+.records-month-wrap{width:100%;overflow:auto;border:1px solid #cbd4ca;border-radius:8px;background:#fff;max-height:70vh}
+.records-month-table{border-collapse:collapse;width:100%;min-width:980px;table-layout:fixed;font-size:12px}
+.records-month-table th,.records-month-table td{border:1px solid #aeb8ae;text-align:center;padding:0;height:34px}
+.records-month-table thead th{background:#f1f4ef;color:#27372b;font-weight:800;height:38px}
+.records-month-table thead tr:nth-child(2) th{height:42px;font-size:10px;writing-mode:vertical-rl;white-space:nowrap}
+.records-month-table th:not(.records-month-student):not(.records-month-number),.records-month-table td:not(.records-month-student):not(.records-month-number){width:34px;min-width:34px}
+.records-month-table .records-month-number{width:34px;min-width:34px;background:#f7f8f5}
+.records-month-table .records-month-student{width:190px;min-width:190px;text-align:right;padding:5px 10px;font-weight:700;background:#fff;white-space:nowrap;position:sticky;right:34px;z-index:1}
+.records-month-table thead .records-month-student{background:#edf2eb;z-index:2}
+.records-month-cell{display:flex;align-items:center;justify-content:center;width:100%;height:33px;border:0;background:transparent;color:#174c35;font-size:19px;font-weight:900;cursor:pointer}
+.records-month-cell.is-absent{color:#b33a32;font-size:17px}
+.records-month-cell:disabled{cursor:default}
+.records-month-table .is-today{background:rgba(69,176,93,.18)!important}
+.records-month-table td.is-today .records-month-cell{background:transparent}
+.records-month-empty{color:#c5cbc3}
+.records-month-hint{margin:10px 0;color:var(--records-muted);font-size:12px;line-height:1.8}
+@media(max-width:700px){.records-month-table{min-width:900px}.records-month-table .records-month-student{width:150px;min-width:150px}.records-month-nav{min-width:0}.records-month-nav strong{min-width:110px;font-size:15px}}
+@media print{.records-month-nav button,.records-roster-save,.records-prep-export{display:none!important}.records-month-wrap{max-height:none;overflow:visible}.records-month-table{min-width:0}}

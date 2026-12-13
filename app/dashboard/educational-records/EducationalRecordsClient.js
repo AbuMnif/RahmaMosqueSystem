@@ -5,7 +5,7 @@ import AppHeader from "../../components/AppHeader";
 import DateField from "../../components/ui/DateField";
 import { CheckIcon, CloseIcon, PlusIcon } from "../../components/ui/Icons";
 import { useAppUI } from "../../components/AppUIProvider";
-import { formatDate, formatDateTime } from "../../../lib/dates";
+import { formatDate, formatDateTime, getCalendar, todayISO, WEEKDAYS_SHORT } from "../../../lib/dates";
 import {
  saveEducationalSnapshot, readEducationalSnapshot,
  enqueueEducationalOperation, listEducationalOperations,
@@ -59,10 +59,19 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
  const examsFiltered=data.exams.filter(x=>(classFilter==="all"||x.class_id===classFilter)&&(!from||x.exam_date>=from)&&(!to||x.exam_date<=to)&&(studentFilter==="all"||data.examResults.some(r=>r.exam_id===x.id&&r.student_id===studentFilter)));
  const resultsFiltered=data.examResults.filter(x=>(studentFilter==="all"||x.student_id===studentFilter)&&(()=>{const ex=data.exams.find(e=>e.id===x.exam_id);return ex&&(classFilter==="all"||ex.class_id===classFilter)&&(!from||ex.exam_date>=from)&&(!to||ex.exam_date<=to)})());
  const scopedStudents=useMemo(()=>data.students.filter(s=>classFilter==="all"||data.enrollments.some(e=>e.student_id===s.id&&e.class_id===classFilter&&(!e.end_date||e.end_date>=today()))),[data.students,data.enrollments,classFilter]);
- const prepStudents=useMemo(()=>data.students.filter(student=>data.enrollments.some(e=>e.student_id===student.id&&e.class_id===prepClass&&e.start_date<=prepDate&&(!e.end_date||e.end_date>=prepDate))),[data.students,data.enrollments,prepClass,prepDate]);
- const existingPrepAttendance=useMemo(()=>Object.fromEntries(data.attendance.filter(r=>r.class_id===prepClass&&r.attendance_date===prepDate).map(r=>[r.student_id,r.status==="present"])),[data.attendance,prepClass,prepDate]);
+ const calendar=getCalendar();
+ const selectedHijri=calendar.fromISO(prepDate)||calendar.fromISO(todayISO());
+ const monthGrid=selectedHijri?calendar.grid(selectedHijri.year,selectedHijri.month):{days:[],lead:0};
+ const monthLabel=selectedHijri?calendar.months[selectedHijri.month-1]+" "+selectedHijri.year+" "+calendar.suffix:"";
+ const monthChoices=useMemo(()=>{if(!selectedHijri)return[];const out=[];for(let delta=-24;delta<=12;delta++){const n=selectedHijri.year*12+selectedHijri.month-1+delta,y=Math.floor(n/12),m=((n%12)+12)%12+1,g=calendar.grid(y,m);if(g.days.length)out.push({value:g.days[0].iso,label:calendar.months[m-1]+" "+y+" "+calendar.suffix})}return out},[selectedHijri?.year,selectedHijri?.month]);
+ const monthStart=monthGrid.days[0]?.iso||prepDate,monthEnd=monthGrid.days.at(-1)?.iso||prepDate;
+ const markKey=(date,studentId)=>date+"|"+studentId;
+ const prepStudents=useMemo(()=>data.students.filter(student=>data.enrollments.some(e=>e.student_id===student.id&&e.class_id===prepClass&&e.start_date<=monthEnd&&(!e.end_date||e.end_date>=monthStart))),[data.students,data.enrollments,prepClass,monthStart,monthEnd]);
+ const monthAttendance=useMemo(()=>Object.fromEntries(data.attendance.filter(r=>r.class_id===prepClass&&r.attendance_date>=monthStart&&r.attendance_date<=monthEnd).map(r=>[markKey(r.attendance_date,r.student_id),r.status])),[data.attendance,prepClass,monthStart,monthEnd]);
  useEffect(()=>{if(!prepClass&&data.classes.length)setPrepClass(data.classes[0].id)},[data.classes,prepClass]);
- useEffect(()=>{setAttendanceMarks(existingPrepAttendance)},[prepClass,prepDate,existingPrepAttendance]);
+ useEffect(()=>{setAttendanceMarks(monthAttendance)},[prepClass,monthStart,monthEnd,monthAttendance]);
+ function moveAttendanceMonth(delta){if(!selectedHijri)return;const n=selectedHijri.year*12+selectedHijri.month-1+delta,y=Math.floor(n/12),m=((n%12)+12)%12+1,g=calendar.grid(y,m);if(g.days.length)setPrepDate(g.days[0].iso)}
+ function cycleAttendance(date,studentId){const key=markKey(date,studentId);setAttendanceMarks(s=>({...s,[key]:s[key]==="present"?"absent":s[key]==="absent"?"deleted":"present"}))}
  const reload=useCallback(async()=>{
   setLoading(true);setLoadError("");
   try{
@@ -184,29 +193,17 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   finally{saveLock.current=false;setSavingRecord(false)}
  }
  async function saveAttendanceSheet(){
-  if(savingSheet)return;
-  if(!prepClass||!prepStudents.length){setNotice("اختر حلقة تحتوي على طلاب مسجلين.");return}
+  if(savingSheet||!prepClass||!prepStudents.length)return;
   setSavingSheet(true);setNotice("");
-  const item={operation:"attendance_batch",payload:{class_id:prepClass,attendance_date:prepDate,rows:prepStudents.map(student=>({student_id:student.id,present:Boolean(attendanceMarks[student.id]),client_operation_id:id()}))}};
+  const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.filter(st=>data.enrollments.some(e=>e.student_id===st.id&&e.class_id===prepClass&&e.start_date<=day.iso&&(!e.end_date||e.end_date>=day.iso))).map(st=>{const mark=attendanceMarks[markKey(day.iso,st.id)];return {student_id:st.id,status:mark==="present"?"present":mark==="deleted"?"delete":"absent"};})})).filter(d=>d.rows.length);
+  if(!days.length){setNotice("لا توجد أيام تحضير مستحقة في هذا الشهر.");setSavingSheet(false);return;}
+  const payload={class_id:prepClass,days,client_operation_id:id()};
   try{
-   if(typeof navigator!=="undefined"&&!navigator.onLine){
-    for(const row of item.payload.rows) await enqueueEducationalOperation({accountId:profile.id,operationId:row.client_operation_id,operation:"attendance",payload:{...row,class_id:prepClass,attendance_date:prepDate,status:row.present?"present":"absent"}});
-    setNotice("تم حفظ كشف التحضير محليًا على هذا الجهاز، وهو بانتظار المزامنة.");
-    return;
-   }
-   const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(item),cache:"no-store"});
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok||result.success!==true)throw new Error(result.error||"تعذر حفظ كشف التحضير.");
-   setNotice(`تم حفظ تحضير ${result.count||prepStudents.length} طالبًا بنجاح.`);await reload();
-  }catch(error){
-   if(error instanceof TypeError||(typeof navigator!=="undefined"&&!navigator.onLine)){
-    try{
-     for(const row of item.payload.rows) await enqueueEducationalOperation({accountId:profile.id,operationId:row.client_operation_id,operation:"attendance",payload:{...row,class_id:prepClass,attendance_date:prepDate,status:row.present?"present":"absent"}});
-     setNotice("انقطع الاتصال أثناء الحفظ؛ تم الاحتفاظ بكشف التحضير على هذا الجهاز وسيُزامن عند عودة الإنترنت.");
-    }catch(queueError){setNotice(queueError.message||"تعذر حفظ كشف التحضير محليًا.");}
-   }else setNotice(error.message||"تعذر حفظ كشف التحضير.");
-  }
-  finally{setSavingSheet(false)}
+   if(typeof navigator!=="undefined"&&!navigator.onLine){await enqueueEducationalOperation({accountId:profile.id,operationId:payload.client_operation_id,operation:"attendance_month_save",payload});setNotice("حُفظ دفتر الشهر كاملًا على هذا الجهاز، بما في ذلك التعديلات والحذف، وستتم مزامنته عند عودة الإنترنت.");return;}
+   const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"attendance_month_save",payload}),cache:"no-store"});
+   const result=await response.json().catch(()=>({}));if(!response.ok||result.success!==true)throw new Error(result.error||"تعذر حفظ دفتر التحضير.");
+   setNotice("تم حفظ دفتر "+monthLabel+"؛ الخانات غير المحددة أصبحت غ للغياب.");await reload();
+  }catch(error){setNotice(error.message||"تعذر حفظ دفتر التحضير.");}finally{setSavingSheet(false)}
  }
  async function exportPreparation(format){
   const selectedClasses=data.classes.filter(item=>prepExportClasses.includes(item.id));
@@ -333,15 +330,15 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
     </div>
    </section>}
    {tab==="attendance"&&<section className="records-panel records-attendance-panel">
-    <div className="records-panel-heading"><div><h2>كشف التحضير اليومي</h2><p>ضع علامة الصح أمام الطالب الحاضر، واترك خانة الغائب فارغة.</p></div><span className="records-roster-count">{prepStudents.length} طالب</span></div>
-    <div className="records-roster-controls"><label>الحلقة<select value={prepClass} onChange={e=>setPrepClass(e.target.value)}><option value="">اختر الحلقة</option>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>تاريخ التحضير<DateField value={prepDate} onChange={e=>setPrepDate(e.target.value)}/></label></div>
-    {!prepStudents.length?<div className="records-empty">لا يوجد طلاب مسجلون في هذه الحلقة في التاريخ المحدد.</div>:<>
-     <div className="records-roster-summary"><span>الحاضرون <strong>{prepStudents.filter(x=>attendanceMarks[x.id]).length}</strong></span><span>الغائبون <strong>{prepStudents.filter(x=>!attendanceMarks[x.id]).length}</strong></span><button type="button" onClick={()=>setAttendanceMarks(Object.fromEntries(prepStudents.map(x=>[x.id,true])))}>تحديد الجميع حاضرًا</button><button type="button" onClick={()=>setAttendanceMarks({})}>إلغاء تحديد الجميع</button></div>
-     <div className="records-roster-list"><div className="records-roster-head"><span>م</span><span>اسم الطالب</span><span>حاضر</span></div>{prepStudents.map((student,index)=><label className="records-roster-row" key={student.id}><span>{index+1}</span><strong>{nameOf(student)}</strong><span className="records-present-check"><input type="checkbox" checked={Boolean(attendanceMarks[student.id])} onChange={e=>setAttendanceMarks(current=>({...current,[student.id]:e.target.checked}))}/><b>{attendanceMarks[student.id]?<CheckIcon size={16}/>:null}</b></span></label>)}</div>
-     <button className="records-submit records-roster-save" type="button" disabled={savingSheet||!canWrite} onClick={saveAttendanceSheet}>{savingSheet?"جارٍ حفظ الكشف...":"حفظ كشف التحضير"}</button>
+    <div className="records-panel-heading"><div><h2>دفتر التحضير الشهري</h2><p>يعرض التحضير السابق المسجل. ✓ حاضر، وغ غائب بعد الحفظ. يمكنك الرجوع لأي شهر وتعديل سجلاته.</p></div><span className="records-roster-count">{prepStudents.length} طالب</span></div>
+    <div className="records-roster-controls"><label>الحلقة<select value={prepClass} onChange={e=>setPrepClass(e.target.value)}><option value="">اختر الحلقة</option>{data.classes.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><div className="records-month-nav"><button type="button" onClick={()=>moveAttendanceMonth(-1)}>‹</button><select aria-label="اختيار شهر التحضير" value={monthStart} onChange={e=>setPrepDate(e.target.value)}>{monthChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select><button type="button" onClick={()=>moveAttendanceMonth(1)}>›</button></div></div>
+    {!prepStudents.length?<div className="records-empty">لا يوجد طلاب مسجلون في هذه الحلقة خلال الشهر المحدد.</div>:<>
+     <div className="records-month-wrap" dir="rtl"><table className="records-month-table"><thead><tr><th className="records-month-number" rowSpan="2">م</th><th className="records-month-student" rowSpan="2">اسم الطالب</th>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{d.day}</th>)}</tr><tr>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{WEEKDAYS_SHORT[(new Date(d.iso+"T00:00:00Z").getUTCDay()+1)%7]}</th>)}</tr></thead><tbody>{prepStudents.map((st,i)=><tr key={st.id}><td className="records-month-number">{i+1}</td><td className="records-month-student">{nameOf(st)}</td>{monthGrid.days.map(d=>{const key=markKey(d.iso,st.id),mark=attendanceMarks[key],enrolled=data.enrollments.some(x=>x.student_id===st.id&&x.class_id===prepClass&&x.start_date<=d.iso&&(!x.end_date||x.end_date>=d.iso));return <td key={d.iso} className={d.iso===todayISO()?"is-today":""}>{!enrolled||d.iso>todayISO()?"—":<button type="button" disabled={!canWrite} className={"records-month-cell "+(mark==="present"?"is-present":mark==="absent"?"is-absent":"")} onClick={()=>cycleAttendance(d.iso,st.id)}>{mark==="present"?"✓":mark==="absent"?"غ":""}</button>}</td>})}</tr>)}</tbody></table></div>
+     <p className="records-month-hint">الخانات الفارغة لم تُحفظ بعد. عند الحفظ تتحول إلى غ تلقائيًا. اضغط للتبديل بين حاضر وغائب أو مسح التسجيل.</p>
+     <button className="records-submit records-roster-save" type="button" disabled={savingSheet||!canWrite} onClick={saveAttendanceSheet}>{savingSheet?"جارٍ الحفظ...":"حفظ دفتر الشهر"}</button>
     </>}
-    <div className="records-prep-export"><div className="records-prep-export-heading"><div><strong>اختيار الحلقات للتصدير</strong><small>يمكنك اختيار حلقة واحدة أو عدة حلقات أو تحديد الجميع.</small></div><button type="button" onClick={()=>setPrepExportClasses(prepExportClasses.length===data.classes.length?[]:data.classes.map(x=>x.id))}>{prepExportClasses.length===data.classes.length?"إلغاء تحديد الجميع":"اختيار جميع الحلقات"}</button></div><div className="records-prep-class-options">{data.classes.map(item=><label key={item.id}><input type="checkbox" checked={prepExportClasses.includes(item.id)} onChange={event=>{if(event.target.checked){if(prepExportClasses.length>=7){setNotice("يمكنك تحديد سبع حلقات كحد أقصى، أو اختيار جميع الحلقات.");return}setPrepExportClasses(current=>[...current,item.id])}else setPrepExportClasses(current=>current.filter(value=>value!==item.id))}}/><span>{item.name}</span></label>)}</div><div className="records-prep-export-footer"><span>تم تحديد {prepExportClasses.length} من {data.classes.length} حلقات</span><div className="records-export-group"><button className="records-export" type="button" onClick={()=>exportPreparation("excel")}>تصدير التحضير Excel</button><button className="records-export records-export-pdf" type="button" onClick={()=>exportPreparation("pdf")}>تصدير التحضير PDF</button></div></div></div>
-    <div className="records-table-wrap records-previous-attendance"><h3>السجلات السابقة</h3><table><thead><tr><th>التاريخ</th><th>الطالب</th><th>الحالة</th></tr></thead><tbody>{attendance.length?attendance.slice(0,100).map(row=><tr key={row.id}><td>{row.attendance_date}</td><td>{studentMap[row.student_id]||"—"}</td><td>{attendanceLabels[row.status]||row.status}</td></tr>):<tr><td colSpan="3">لا توجد سجلات ضمن التصفية.</td></tr>}</tbody></table></div>
+    <div className="records-prep-export"><div className="records-prep-export-heading"><div><strong>تصدير كشوف التحضير</strong><small>حدد الحلقات المطلوبة لتصدير التحضير فقط.</small></div><button type="button" onClick={()=>setPrepExportClasses(prepExportClasses.length===data.classes.length?[]:data.classes.map(x=>x.id))}>{prepExportClasses.length===data.classes.length?"إلغاء تحديد الجميع":"اختيار جميع الحلقات"}</button></div><div className="records-prep-class-options">{data.classes.map(item=><label key={item.id}><input type="checkbox" checked={prepExportClasses.includes(item.id)} onChange={event=>setPrepExportClasses(current=>event.target.checked?[...current,item.id]:current.filter(value=>value!==item.id))}/><span>{item.name}</span></label>)}</div><div className="records-prep-export-footer"><span>تم تحديد {prepExportClasses.length} من {data.classes.length} حلقات</span><div className="records-export-group"><button className="records-export" type="button" onClick={()=>exportPreparation("excel")}>تصدير التحضير Excel</button><button className="records-export records-export-pdf" type="button" onClick={()=>exportPreparation("pdf")}>تصدير التحضير PDF</button></div></div></div>
+    <div className="records-table-wrap records-previous-attendance"><h3>السجلات السابقة لهذا الشهر</h3><table><thead><tr><th>التاريخ الهجري</th><th>الطالب</th><th>الحالة</th></tr></thead><tbody>{data.attendance.filter(r=>r.class_id===prepClass&&r.attendance_date>=monthStart&&r.attendance_date<=monthEnd).map(r=><tr key={r.id}><td>{formatDate(r.attendance_date)}</td><td>{studentMap[r.student_id]||"—"}</td><td>{r.status==="present"?"حاضر":r.status==="absent"?"غائب":attendanceLabels[r.status]||r.status}</td></tr>)}</tbody></table></div>
    </section>}
    {tab==="memorization"&&<RecordsTable title="سجل الحفظ والمراجعة" rows={memorization} cols={[["record_date","التاريخ"],["student_id","الطالب",x=>studentMap[x.student_id]],["class_id","الحلقة",x=>classMap[x.class_id]],["record_type","النوع",x=>memorizationLabels[x.record_type]||x.record_type],["surah_number","السورة",x=>surahName(x.surah_number)],["from_ayah","من آية"],["to_ayah","إلى آية"],["verbal_rating","الإتقان",x=>ratingLabels[x.verbal_rating]||x.verbal_rating],["notes","ملاحظات"]]}/>}
    {tab==="exams"&&<><RecordsTable title="الاختبارات" rows={examsFiltered} cols={[["exam_date","التاريخ"],["title","الاختبار"],["class_id","الحلقة",x=>classMap[x.class_id]],["description","الوصف"]]}/><RecordsTable title="نتائج الاختبارات" rows={resultsFiltered} cols={[["student_id","الطالب",x=>studentMap[x.student_id]],["exam_id","الاختبار",x=>data.exams.find(e=>e.id===x.exam_id)?.title||"—"],["score","الدرجة"],["notes","ملاحظات"]]}/></>}
