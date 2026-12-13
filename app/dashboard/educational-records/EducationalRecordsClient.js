@@ -199,7 +199,7 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   if(!days.length){setNotice("لا توجد أيام تحضير مستحقة في هذا الشهر.");setSavingSheet(false);return;}
   const payload={class_id:prepClass,days,client_operation_id:id()};
   try{
-   if(typeof navigator!=="undefined"&&!navigator.onLine){for(const day of days)for(const row of day.rows){if(row.status==="delete")continue;const opId=id();await enqueueEducationalOperation({accountId:profile.id,operationId:opId,operation:"attendance",payload:{client_operation_id:opId,class_id:prepClass,attendance_date:day.attendance_date,student_id:row.student_id,status:row.status}});}setNotice("حُفظ دفتر الشهر على هذا الجهاز، وستتم مزامنته عند عودة الإنترنت.");return;}
+   if(typeof navigator!=="undefined"&&!navigator.onLine){await enqueueEducationalOperation({accountId:profile.id,operationId:payload.client_operation_id,operation:"attendance_month_save",payload});setNotice("حُفظ دفتر الشهر كاملًا على هذا الجهاز، بما في ذلك التعديلات والحذف، وستتم مزامنته عند عودة الإنترنت.");return;}
    const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"attendance_month_save",payload}),cache:"no-store"});
    const result=await response.json().catch(()=>({}));if(!response.ok||result.success!==true)throw new Error(result.error||"تعذر حفظ دفتر التحضير.");
    setNotice("تم حفظ دفتر "+monthLabel+"؛ الخانات غير المحددة أصبحت غ للغياب.");await reload();
