@@ -198,12 +198,41 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.filter(st=>data.enrollments.some(e=>e.student_id===st.id&&e.class_id===prepClass&&e.start_date<=day.iso&&(!e.end_date||e.end_date>=day.iso))).map(st=>{const mark=attendanceMarks[markKey(day.iso,st.id)];return {student_id:st.id,status:mark==="present"?"present":mark==="deleted"?"delete":"absent"};})})).filter(d=>d.rows.length);
   if(!days.length){setNotice("لا توجد أيام تحضير مستحقة في هذا الشهر.");setSavingSheet(false);return;}
   const payload={class_id:prepClass,days,client_operation_id:id()};
+  const queueLocally=async message=>{
+   await enqueueEducationalOperation({accountId:profile.id,operationId:payload.client_operation_id,operation:"attendance_month_save",payload});
+   setNotice(message);
+  };
   try{
-   if(typeof navigator!=="undefined"&&!navigator.onLine){await enqueueEducationalOperation({accountId:profile.id,operationId:payload.client_operation_id,operation:"attendance_month_save",payload});setNotice("حُفظ دفتر الشهر كاملًا على هذا الجهاز، بما في ذلك التعديلات والحذف، وستتم مزامنته عند عودة الإنترنت.");return;}
-   const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"attendance_month_save",payload}),cache:"no-store"});
-   const result=await response.json().catch(()=>({}));if(!response.ok||result.success!==true)throw new Error(result.error||"تعذر حفظ دفتر التحضير.");
-   setNotice("تم حفظ دفتر "+monthLabel+"؛ الخانات غير المحددة أصبحت غ للغياب.");await reload();
-  }catch(error){setNotice(error.message||"تعذر حفظ دفتر التحضير.");}finally{setSavingSheet(false)}
+   if(typeof navigator!=="undefined"&&!navigator.onLine){
+    await queueLocally("حُفظ دفتر الشهر كاملًا على هذا الجهاز، وسيُرسل تلقائيًا إلى السيرفر عند عودة الإنترنت.");
+    return;
+   }
+   const controller=new AbortController();
+   const timeout=setTimeout(()=>controller.abort(),20000);
+   let response;
+   try{
+    response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"attendance_month_save",payload}),cache:"no-store",signal:controller.signal});
+   }finally{clearTimeout(timeout)}
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||result.success!==true){
+    const message=result.error||"تعذر تأكيد حفظ دفتر التحضير.";
+    if(response.status>=500){await queueLocally("تعذر الوصول إلى السيرفر مؤقتًا؛ حُفظ دفتر الشهر على هذا الجهاز وسيُعاد إرساله تلقائيًا.");return;}
+    throw new Error(message);
+   }
+   setNotice("تم حفظ دفتر "+monthLabel+" على السيرفر بنجاح؛ الخانات غير المحددة أصبحت غ للغياب.");
+   await reload();
+  }catch(error){
+   const connectionLost=(typeof navigator!=="undefined"&&!navigator.onLine)||error instanceof TypeError||error?.name==="AbortError";
+   if(connectionLost){
+    try{
+     await queueLocally("انقطع الاتصال قبل تأكيد الحفظ؛ احتُفظ بدفتر الشهر كاملًا على هذا الجهاز وسيُرسل تلقائيًا عند عودة الإنترنت.");
+    }catch(queueError){
+     setNotice("فشل الاتصال بالسيرفر، وتعذر حفظ نسخة محلية: "+(queueError?.message||"خطأ في التخزين المحلي."));
+    }
+   }else{
+    setNotice(error?.message||"تعذر حفظ دفتر التحضير.");
+   }
+  }finally{setSavingSheet(false)}
  }
  async function exportPreparation(format){
   const selectedClasses=data.classes.filter(item=>prepExportClasses.includes(item.id));
