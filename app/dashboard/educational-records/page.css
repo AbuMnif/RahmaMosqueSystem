@@ -124,3 +124,71 @@
 .records-month-hint{margin:10px 0;color:var(--records-muted);font-size:12px;line-height:1.8}
 @media(max-width:700px){.records-month-table{min-width:900px}.records-month-table .records-month-student{width:150px;min-width:150px}.records-month-nav{min-width:0}.records-month-nav strong{min-width:110px;font-size:15px}}
 @media print{.records-month-nav button,.records-roster-save,.records-prep-export{display:none!important}.records-month-wrap{max-height:none;overflow:visible}.records-month-table{min-width:0}}
+
+/* دفتر التحضير: تثبيت عمودي الأرقام والأسماء أثناء التمرير الأفقي، مع طبقات واضحة على Safari/iOS */
+.records-month-wrap{
+  position:relative;
+  isolation:isolate;
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.records-month-table{
+  border-collapse:separate;
+  border-spacing:0;
+  isolation:isolate;
+}
+.records-month-table th,
+.records-month-table td{
+  background-clip:padding-box;
+}
+.records-month-table .records-month-number{
+  position:sticky;
+  right:0;
+  z-index:4;
+  background:#f7f8f5;
+  transform:translateZ(0);
+  -webkit-transform:translateZ(0);
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+.records-month-table tbody .records-month-student{
+  position:sticky;
+  right:34px;
+  z-index:3;
+  background:#fff;
+  transform:translateZ(0);
+  -webkit-transform:translateZ(0);
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+.records-month-table tbody tr:nth-child(odd) .records-month-student{
+  background:#fcfdfb;
+}
+.records-month-table thead .records-month-number,
+.records-month-table thead .records-month-student{
+  position:sticky;
+  top:0;
+  z-index:7;
+  background:#edf2eb;
+}
+.records-month-table thead .records-month-number{right:0}
+.records-month-table thead .records-month-student{right:34px}
+.records-month-table .records-month-student{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  box-shadow:-1px 0 0 #aeb8ae;
+}
+.records-month-table .records-month-number{
+  box-shadow:-1px 0 0 #aeb8ae;
+}
+.records-month-cell{
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+@media(max-width:700px){
+  .records-month-table .records-month-number{width:34px;min-width:34px}
+  .records-month-table .records-month-student{right:34px}
+}
