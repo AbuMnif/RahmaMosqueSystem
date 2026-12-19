@@ -142,9 +142,11 @@ export async function POST(request) {
         async ledgerPut(id,actorId,cls,result){const r=await admin.from("attendance_sync_operations").insert({client_operation_id:id,actor_id:actorId,class_id:cls,result});if(r.error&&r.error.code!=="23505")console.error("attendance_sync_operations insert failed",r.error);},
         loadEnrollments:(cls,maxDate)=>fetchAllRows(()=>admin.from("student_enrollments").select("student_id,start_date,end_date").eq("class_id",cls).lte("start_date",maxDate).order("id"),null),
         loadExisting:(cls,minDate,maxDate)=>fetchAllRows(()=>admin.from("attendance_records").select("id,student_id,attendance_date,status").eq("class_id",cls).gte("attendance_date",minDate).lte("attendance_date",maxDate).order("id"),null),
-        async insertRows(rows){const r=await admin.from("attendance_records").insert(rows);return r.error||null;},
-        async updateStatus(ids,status,actorId){const r=await admin.from("attendance_records").update({status,created_by:actorId}).in("id",ids);if(r.error)throw r.error;},
-        async deleteRows(ids){const r=await admin.from("attendance_records").delete().in("id",ids);if(r.error)throw r.error;},
+        // استخدم جلسة المستخدم المصادق عليه في عمليات السجلات التعليمية حتى ترى
+        // دوال الحماية auth.uid() الصحيح؛ لا تستخدم service-role في كتابة هذه الجداول.
+        async insertRows(rows){const r=await sb.from("attendance_records").insert(rows);return r.error||null;},
+        async updateStatus(ids,status,actorId){const r=await sb.from("attendance_records").update({status,created_by:actorId}).in("id",ids);if(r.error)throw r.error;},
+        async deleteRows(ids){const r=await sb.from("attendance_records").delete().in("id",ids);if(r.error)throw r.error;},
       };
       const outcome=await applyMonthSave({db,actorId:profile.id,payload,newId:randomUUID});
       return NextResponse.json(outcome.body,{status:outcome.status});
