@@ -39,6 +39,16 @@ export default function SyncReviewPanel({ accountId, studentMap, classMap, readO
     } finally { setBusy(""); }
   }
   async function retry(op) { setBusy(op.operationId); try { await requeueEducationalOperation(op.operationId); await notifyQueueChanged(accountId); await load(); } finally { setBusy(""); } }
+  async function retryAll() {
+    const retryable = ops.filter(op => op.status === "failed" || op.status === "needs_review");
+    if (!retryable.length) return;
+    setBusy("all");
+    try {
+      for (const op of retryable) await requeueEducationalOperation(op.operationId);
+      await notifyQueueChanged(accountId);
+      await load();
+    } finally { setBusy(""); }
+  }
 
   return <section className="records-sync-review" id="sync-review" aria-label="مراجعة المزامنة" style={{ margin: "12px 0", padding: 14, border: "1px solid #f0dca6", borderRadius: 12, background: "#fffaf0" }}>
     <h3 style={{ margin: "0 0 8px", color: "#7a5a00" }}>عناصر تحتاج مراجعة</h3>
@@ -50,6 +60,10 @@ export default function SyncReviewPanel({ accountId, studentMap, classMap, readO
         <button type="button" className="records-retry" disabled={busy === c.conflictId} onClick={() => keepMine(c)}>اعتماد قيمتي</button>
       </div>}
     </div>)}
+    {ops.length > 0 && <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",padding:"8px 0",borderTop:"1px solid #f3e6bf"}}>
+      <strong style={{color:"#9b3b24"}}>تعذر مزامنة {ops.length} سجل{ops.length===1?"":"ات"}؛ البيانات محفوظة على الجهاز.</strong>
+      {!readOnly && <button type="button" className="records-retry" disabled={!!busy} onClick={retryAll}>{busy==="all"?"جارٍ إعادة المحاولة...":"إعادة محاولة الكل"}</button>}
+    </div>}
     {ops.map(o => <div key={o.operationId} style={{ padding: "8px 0", borderTop: "1px solid #f3e6bf" }}>
       <strong>عملية محفوظة على الجهاز لم يعتمدها الخادم</strong>
       <div style={{ fontSize: 13, color: "#68756c" }}>{o.lastError || "تحتاج إلى مراجعة."} · البيانات ما زالت محفوظة على هذا الجهاز.</div>
