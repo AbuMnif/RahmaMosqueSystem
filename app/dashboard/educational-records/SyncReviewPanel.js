@@ -15,7 +15,7 @@ export default function SyncReviewPanel({ accountId, studentMap, classMap, readO
   const load = useCallback(async () => {
     try {
       const [c, all] = await Promise.all([listEducationalConflicts(accountId), listAllEducationalOperations(accountId)]);
-      setConflicts(c); setOps(all.filter(o => o.status === "needs_review" || o.status === "failed"));
+      setConflicts(c); setOps(all.filter(o => o.status === "needs_review" || o.status === "failed" || (o.status === "pending" && o.lastError)));
     } catch (error) { console.error("Review panel load failed", error); }
   }, [accountId]);
   useEffect(() => { load(); const engine = getSyncEngine(accountId); return engine ? engine.subscribe(() => { load(); }) : undefined; }, [accountId, load]);
@@ -40,7 +40,7 @@ export default function SyncReviewPanel({ accountId, studentMap, classMap, readO
   }
   async function retry(op) { setBusy(op.operationId); try { await requeueEducationalOperation(op.operationId); await notifyQueueChanged(accountId); await load(); } finally { setBusy(""); } }
   async function retryAll() {
-    const retryable = ops.filter(op => op.status === "failed" || op.status === "needs_review");
+    const retryable = ops.filter(op => op.status === "failed" || op.status === "needs_review" || op.status === "pending");
     if (!retryable.length) return;
     setBusy("all");
     try {
@@ -61,12 +61,12 @@ export default function SyncReviewPanel({ accountId, studentMap, classMap, readO
       </div>}
     </div>)}
     {ops.length > 0 && <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",padding:"8px 0",borderTop:"1px solid #f3e6bf"}}>
-      <strong style={{color:"#9b3b24"}}>تعذر مزامنة {ops.length} سجل{ops.length===1?"":"ات"}؛ البيانات محفوظة على الجهاز.</strong>
+      <strong style={{color:"#9b3b24"}}>تعذرت مزامنة {ops.length} عملية؛ بياناتها ما زالت محفوظة على الجهاز ولم تُحذف.</strong>
       {!readOnly && <button type="button" className="records-retry" disabled={!!busy} onClick={retryAll}>{busy==="all"?"جارٍ إعادة المحاولة...":"إعادة محاولة الكل"}</button>}
     </div>}
     {ops.map(o => <div key={o.operationId} style={{ padding: "8px 0", borderTop: "1px solid #f3e6bf" }}>
-      <strong>عملية محفوظة على الجهاز لم يعتمدها الخادم</strong>
-      <div style={{ fontSize: 13, color: "#68756c" }}>{o.lastError || "تحتاج إلى مراجعة."} · البيانات ما زالت محفوظة على هذا الجهاز.</div>
+      <strong>{o.status === "pending" ? "عملية تنتظر إعادة الإرسال" : "عملية محفوظة على الجهاز لم يعتمدها الخادم"}</strong>
+      <div style={{ fontSize: 13, color: "#68756c" }}>{o.lastError || "تحتاج إلى مراجعة."} · المحاولات: {o.attempts || 0} · البيانات ما زالت محفوظة على هذا الجهاز.</div>
       {!readOnly && <button type="button" className="records-retry" style={{ marginTop: 6 }} disabled={busy === o.operationId} onClick={() => retry(o)}>إعادة المحاولة</button>}
     </div>)}
   </section>;
