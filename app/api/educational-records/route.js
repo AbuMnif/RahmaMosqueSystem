@@ -5,7 +5,9 @@ import { createSupabaseServer } from "../../../lib/supabaseServer";
 import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
 import { fetchAllRows } from "../../../lib/fetchAll";
 import { resolvePreviewTarget } from "../../../lib/previewAccess";
+import { applyMonthSave } from "../../../lib/attendanceMonthApply";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 async function getContext() {
   const sb = await createSupabaseServer();
@@ -130,41 +132,22 @@ export async function POST(request) {
     }
     if (operation === "attendance_month_save") {
       const classId=String(payload.class_id||"");
-      const days=Array.isArray(payload.days)?payload.days:[];
-      if(!classId||!days.length||days.length>31)return NextResponse.json({error:"بيانات دفتر الشهر غير صحيحة."},{status:400});
       if(profile.role==="teacher"){
         const assigned=await admin.from("class_teachers").select("id").eq("class_id",classId).eq("teacher_id",profile.id).maybeSingle();
-        if(assigned.error||!assigned.data)return NextResponse.json({error:"هذه الحلقة غير مسندة إلى حسابك."},{status:403});
+        if(assigned.error)throw assigned.error;
+        if(!assigned.data)return NextResponse.json({error:"هذه الحلقة غير مسندة إلى حسابك."},{status:403});
       }
-      let savedCount=0,deletedCount=0;
-      for(const day of days){
-        const date=String(day.attendance_date||"");
-        const rows=Array.isArray(day.rows)?day.rows:[];
-        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||rows.length>500)return NextResponse.json({error:"تاريخ أو عدد طلاب غير صالح."},{status:400});
-        const enrolled=await admin.from("student_enrollments").select("student_id").eq("class_id",classId).lte("start_date",date).or(`end_date.is.null,end_date.gte.${date}`);
-        if(enrolled.error)throw enrolled.error;
-        const enrolledIds=new Set((enrolled.data||[]).map(x=>x.student_id));
-        for(const item of rows){
-          const studentId=String(item.student_id||"");
-          if(!enrolledIds.has(studentId))return NextResponse.json({error:"يوجد طالب غير مسجل في الحلقة في أحد أيام الشهر."},{status:403});
-          const existing=await admin.from("attendance_records").select("id").eq("class_id",classId).eq("student_id",studentId).eq("attendance_date",date).maybeSingle();
-          if(existing.error)throw existing.error;
-          if(item.status==="delete"){
-            if(existing.data){const removed=await admin.from("attendance_records").delete().eq("id",existing.data.id);if(removed.error)throw removed.error;deletedCount++;}
-            continue;
-          }
-          const status=item.status==="present"?"present":"absent";
-          if(existing.data){
-            const updated=await admin.from("attendance_records").update({status,created_by:profile.id}).eq("id",existing.data.id);
-            if(updated.error)throw updated.error;
-          }else{
-            const inserted=await admin.from("attendance_records").insert({client_operation_id:randomUUID(),student_id:studentId,class_id:classId,created_by:profile.id,attendance_date:date,status,notes:null});
-            if(inserted.error)throw inserted.error;
-          }
-          savedCount++;
-        }
-      }
-      return NextResponse.json({success:true,count:savedCount,deleted:deletedCount});
+      const db={
+        async ledgerGet(id){const r=await admin.from("attendance_sync_operations").select("result,actor_id").eq("client_operation_id",id).maybeSingle();if(r.error){if(r.error.code==="42P01"||r.error.code==="PGRST205")throw {code:"LEDGER_MISSING"};throw r.error;}return r.data;},
+        async ledgerPut(id,actorId,cls,result){const r=await admin.from("attendance_sync_operations").insert({client_operation_id:id,actor_id:actorId,class_id:cls,result});if(r.error&&r.error.code!=="23505")console.error("attendance_sync_operations insert failed",r.error);},
+        loadEnrollments:(cls,maxDate)=>fetchAllRows(()=>admin.from("student_enrollments").select("student_id,start_date,end_date").eq("class_id",cls).lte("start_date",maxDate).order("id"),null),
+        loadExisting:(cls,minDate,maxDate)=>fetchAllRows(()=>admin.from("attendance_records").select("id,student_id,attendance_date,status").eq("class_id",cls).gte("attendance_date",minDate).lte("attendance_date",maxDate).order("id"),null),
+        async insertRows(rows){const r=await admin.from("attendance_records").insert(rows);return r.error||null;},
+        async updateStatus(ids,status,actorId){const r=await admin.from("attendance_records").update({status,created_by:actorId}).in("id",ids);if(r.error)throw r.error;},
+        async deleteRows(ids){const r=await admin.from("attendance_records").delete().in("id",ids);if(r.error)throw r.error;},
+      };
+      const outcome=await applyMonthSave({db,actorId:profile.id,payload,newId:randomUUID});
+      return NextResponse.json(outcome.body,{status:outcome.status});
     }
 
     if (operation === "attendance_batch") {

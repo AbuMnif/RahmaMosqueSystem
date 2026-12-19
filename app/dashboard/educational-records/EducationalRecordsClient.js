@@ -8,10 +8,15 @@ import { useAppUI } from "../../components/AppUIProvider";
 import { formatDate, formatDateTime, getCalendar, todayISO, WEEKDAYS_SHORT } from "../../../lib/dates";
 import {
  saveEducationalSnapshot, readEducationalSnapshot,
- enqueueEducationalOperation, listEducationalOperations,
- acknowledgeEducationalOperations, readEducationalOfflineMeta,
- saveEducationalOfflineMeta, updateEducationalOperationStatus
+ enqueueEducationalOperation, listAllEducationalOperations,
+ readEducationalOfflineMeta, saveEducationalOfflineMeta,
+ saveEducationalConflicts, readEducationalDraft, writeEducationalDraft
 } from "../../../lib/educationalOfflineStore";
+import { notifyQueueChanged } from "../../../lib/offlineSync";
+import { applyPendingOverlay } from "../../../lib/attendanceOverlay";
+import useOfflineSync from "../../components/useOfflineSync";
+import OfflineSyncBar from "../../components/OfflineSyncBar";
+import SyncReviewPanel from "./SyncReviewPanel";
 
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
 const nameOf=s=>[s?.first_name,s?.middle_name,s?.last_name].filter(Boolean).join(" ");
@@ -47,8 +52,10 @@ async function warmEducationalShell(){
 export default function EducationalRecordsClient({profile,previewReadOnly=false}){
  const ui=useAppUI();
  const exportLock=useRef(false);
- const [data,setData]=useState(empty),[offlineQueue,setOfflineQueue]=useState({pending:0,needs_review:0,failed:0}),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(""),[notice,setNotice]=useState(""),[tab,setTab]=useState("overview"),[classFilter,setClassFilter]=useState("all"),[studentFilter,setStudentFilter]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState(""),[modal,setModal]=useState(""),[form,setForm]=useState({class_id:"",student_id:"",attendance_date:today(),status:"present",record_date:today(),record_type:"new_memorization",surah_number:"1",from_ayah:"1",to_ayah:"1",verbal_rating:"excellent",note_date:today(),note:"",exam_date:today(),title:"",description:"",exam_id:"",score:"",notes:""}),[prepClass,setPrepClass]=useState(""),[prepDate,setPrepDate]=useState(today()),[attendanceMarks,setAttendanceMarks]=useState({}),[savingSheet,setSavingSheet]=useState(false),[savingRecord,setSavingRecord]=useState(false),[prepExportClasses,setPrepExportClasses]=useState([]);
+ const [rawData,setData]=useState(empty),[localOps,setLocalOps]=useState([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(""),[notice,setNotice]=useState(""),[tab,setTab]=useState("overview"),[classFilter,setClassFilter]=useState("all"),[studentFilter,setStudentFilter]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState(""),[modal,setModal]=useState(""),[form,setForm]=useState({class_id:"",student_id:"",attendance_date:today(),status:"present",record_date:today(),record_type:"new_memorization",surah_number:"1",from_ayah:"1",to_ayah:"1",verbal_rating:"excellent",note_date:today(),note:"",exam_date:today(),title:"",description:"",exam_id:"",score:"",notes:""}),[prepClass,setPrepClass]=useState(""),[prepDate,setPrepDate]=useState(today()),[attendanceMarks,setAttendanceMarks]=useState({}),[savingSheet,setSavingSheet]=useState(false),[savingRecord,setSavingRecord]=useState(false),[prepExportClasses,setPrepExportClasses]=useState([]);
  const saveLock=useRef(false);
+ // نسخة الخادم تبقى كما هي؛ ما لم يؤكده الخادم بعد يُعرض فوقها من الطابور المحلي.
+ const data=useMemo(()=>applyPendingOverlay(rawData,localOps),[rawData,localOps]);
  useEffect(()=>{const params=new URLSearchParams(window.location.search);const selected=params.get("student");if(selected)setStudentFilter(selected)},[profile.role]);
  const canWrite=!previewReadOnly&&["admin","supervisor","teacher"].includes(profile.role);
  const isReadOnly=previewReadOnly||["platform_supervisor","guardian"].includes(profile.role);
@@ -69,11 +76,38 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
  const prepStudents=useMemo(()=>data.students.filter(student=>data.enrollments.some(e=>e.student_id===student.id&&e.class_id===prepClass&&e.start_date<=monthEnd&&(!e.end_date||e.end_date>=monthStart))),[data.students,data.enrollments,prepClass,monthStart,monthEnd]);
  const monthAttendance=useMemo(()=>Object.fromEntries(data.attendance.filter(r=>r.class_id===prepClass&&r.attendance_date>=monthStart&&r.attendance_date<=monthEnd).map(r=>[markKey(r.attendance_date,r.student_id),r.status])),[data.attendance,prepClass,monthStart,monthEnd]);
  useEffect(()=>{if(!prepClass&&data.classes.length)setPrepClass(data.classes[0].id)},[data.classes,prepClass]);
- useEffect(()=>{setAttendanceMarks(monthAttendance)},[prepClass,monthStart,monthEnd,monthAttendance]);
+ // مسودة دفتر التحضير: كل تعديل لم يُحفظ بعد يُخزَّن في IndexedDB فلا يضيع بتحديث الصفحة أو إغلاق التطبيق.
+ const draftKey=prepClass?prepClass+"|"+monthStart:"";
+ const [draftCells,setDraftCells]=useState({}),[draftLoadedKey,setDraftLoadedKey]=useState("");
+ useEffect(()=>{
+  let alive=true;setDraftLoadedKey("");
+  if(!draftKey||previewReadOnly){setDraftCells({});return undefined}
+  readEducationalDraft(profile.id,draftKey).then(draft=>{if(!alive)return;setDraftCells(draft?.cells||{});setDraftLoadedKey(draftKey)}).catch(()=>{if(alive){setDraftCells({});setDraftLoadedKey(draftKey)}});
+  return()=>{alive=false};
+ },[draftKey,profile.id,previewReadOnly]);
+ useEffect(()=>{setAttendanceMarks({...monthAttendance,...Object.fromEntries(Object.entries(draftCells).map(([key,entry])=>[key,entry.mark]))})},[monthAttendance,draftCells]);
+ useEffect(()=>{
+  if(!draftKey||draftLoadedKey!==draftKey||previewReadOnly)return undefined;
+  const timer=setTimeout(()=>{writeEducationalDraft(profile.id,draftKey,{cells:draftCells}).catch(error=>console.error("Draft save failed:",error))},350);
+  return()=>clearTimeout(timer);
+ },[draftCells,draftKey,draftLoadedKey,profile.id,previewReadOnly]);
  function moveAttendanceMonth(delta){if(!selectedHijri)return;const n=selectedHijri.year*12+selectedHijri.month-1+delta,y=Math.floor(n/12),m=((n%12)+12)%12+1,g=calendar.grid(y,m);if(g.days.length)setPrepDate(g.days[0].iso)}
- function cycleAttendance(date,studentId){const key=markKey(date,studentId);setAttendanceMarks(s=>({...s,[key]:s[key]==="present"?"absent":s[key]==="absent"?"deleted":"present"}))}
- const reload=useCallback(async()=>{
-  setLoading(true);setLoadError("");
+ function cycleAttendance(date,studentId){
+  if(!canWrite)return;
+  const key=markKey(date,studentId),current=attendanceMarks[key];
+  const next=current==="present"?"absent":current==="absent"?"deleted":"present";
+  setDraftCells(cells=>{
+   const base=cells[key]?cells[key].base:(monthAttendance[key]??null);
+   const effective=next==="deleted"?null:next;
+   const out={...cells};
+   if(effective===base)delete out[key];else out[key]={mark:next,base};
+   return out;
+  });
+ }
+ const refreshOps=useCallback(async()=>{try{setLocalOps(await listAllEducationalOperations(profile.id))}catch(error){console.error("Local queue read failed:",error)}},[profile.id]);
+ const reload=useCallback(async options=>{
+  const silent=options?.silent===true;
+  if(!silent)setLoading(true);setLoadError("");
   try{
    if(typeof navigator!=="undefined"&&!navigator.onLine) throw new Error("offline");
    const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),25000);
@@ -84,7 +118,11 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
    setData(fresh);setLoadError("");
    const verifiedAt=new Date().toISOString();
    await saveEducationalSnapshot(profile.id,fresh,{role:profile.role,lastVerifiedAt:verifiedAt});
-   try{
+   const prior=await readEducationalOfflineMeta(profile.id);
+   const shellFresh=prior?.shellReadyAt&&prior.role===profile.role&&Date.now()-Date.parse(prior.shellReadyAt)<30*60*1000;
+   if(shellFresh){
+    await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt});
+   }else try{
     await warmEducationalShell();
     await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt,shellReadyAt:new Date().toISOString()});
    }catch(preparationError){
@@ -103,108 +141,65 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
     setData(cached.data);setLoadError("");
     setNotice("أنت تعمل دون اتصال. البيانات المعروضة آخر نسخة تم التحقق منها، وستُزامن السجلات الجديدة عند عودة الإنترنت.");
    }catch(localError){setLoadError(localError.message||"تعذر تحميل البيانات المحلية.");}
-  }finally{setLoading(false)}
- },[profile.id,profile.role]);
+  }finally{setLoading(false);refreshOps()}
+ },[profile.id,profile.role,refreshOps]);
  useEffect(()=>{reload()},[reload]);
- useEffect(()=>{
-  let active=true;
-  const refreshQueue=async()=>{
-   try{
-    const [pending,review,failed]=await Promise.all([
-     listEducationalOperations(profile.id,"pending"),
-     listEducationalOperations(profile.id,"needs_review"),
-     listEducationalOperations(profile.id,"failed")
-    ]);
-    if(active)setOfflineQueue({pending:pending.length,needs_review:review.length,failed:failed.length});
-   }catch(error){console.error("Queue status read failed:",error)}
-  };
-  refreshQueue();
-  const timer=setInterval(refreshQueue,5000);
-  window.addEventListener("online",refreshQueue);
-  return()=>{active=false;clearInterval(timer);window.removeEventListener("online",refreshQueue)};
- },[profile.id]);
- useEffect(()=>{
-  let running=false;
-  const syncPending=async()=>{
-   if(running||!navigator.onLine)return;
-   running=true;
-   let syncedCount=0;
-   try{
-    // Recover operations left in "syncing" if the browser was closed mid-request.
-    const interrupted=await listEducationalOperations(profile.id,"syncing");
-    for(const item of interrupted) await updateEducationalOperationStatus(item.operationId,"pending","استُعيدت العملية بعد إغلاق التطبيق أثناء المزامنة.");
-    const pending=await listEducationalOperations(profile.id,"pending");
-    for(const item of pending){
-     if(!navigator.onLine)break;
-     try{
-      await updateEducationalOperationStatus(item.operationId,"syncing");
-      const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:item.operation,payload:item.payload}),cache:"no-store"});
-      const result=await response.json().catch(()=>({}));
-      if(response.ok&&result.success===true){
-       await acknowledgeEducationalOperations(profile.id,[item.operationId]);
-       syncedCount+=1;
-       setNotice("تمت مزامنة سجل محفوظ محليًا بنجاح.");
-      }else if(response.status===409||response.status===400||response.status===403){
-       await updateEducationalOperationStatus(item.operationId,"needs_review",result.error||"تحتاج العملية إلى مراجعة.");
-       setNotice("توجد عملية محفوظة محليًا تحتاج إلى مراجعة قبل اعتمادها.");
-       break;
-      }else{
-       await updateEducationalOperationStatus(item.operationId,"pending",result.error||"تعذر الاتصال بالخادم.");
-       await saveEducationalOfflineMeta(profile.id,{lastSyncError:result.error||"تعذر اعتماد السجل",lastSyncErrorAt:new Date().toISOString()});
-       break;
-      }
-     }catch(error){
-      await updateEducationalOperationStatus(item.operationId,"pending",error?.message||"انقطع الاتصال أثناء المزامنة.");
-      break;
-     }
-    }
-    // Refresh the server snapshot only after this sync cycle actually saved data.
-    // An empty queue must never trigger a recurring full-page data reload.
-    if(syncedCount>0)await reload();
-   }finally{running=false}
-  };
-  window.addEventListener("online",syncPending);
-  if(navigator.onLine)syncPending();
-  const timer=setInterval(syncPending,15000);
-  return()=>{window.removeEventListener("online",syncPending);clearInterval(timer)};
- },[profile.id,reload]);
+ // المزامنة التلقائية: عند عودة الاتصال، وفتح التطبيق، واستعادته من الخلفية، ووجود عمليات معلقة، وبعد كل نجاح إن بقي غيره.
+ const syncStatus=useOfflineSync(profile.id,{enabled:!previewReadOnly,onSynced:()=>{reload({silent:true})}});
+ useEffect(()=>{refreshOps()},[syncStatus.pending,syncStatus.needsReview,syncStatus.failed,syncStatus.state,refreshOps]);
  async function save(operation,payload){
   if(saveLock.current)return;
   saveLock.current=true;setSavingRecord(true);setNotice("");
   const item={operation,payload:{...payload,client_operation_id:id()}};
+  const queue=async message=>{
+   await enqueueEducationalOperation({accountId:profile.id,operationId:item.payload.client_operation_id,operation,payload:item.payload});
+   setModal("");setNotice(message);await refreshOps();notifyQueueChanged(profile.id);
+  };
   try{
    if(typeof navigator!=="undefined"&&!navigator.onLine){
-    await enqueueEducationalOperation({accountId:profile.id,operationId:item.payload.client_operation_id,operation,payload:item.payload});
-    setModal("");setNotice("تم حفظ السجل على هذا الجهاز، وهو بانتظار المزامنة عند عودة الإنترنت.");
+    await queue("تم حفظ السجل على هذا الجهاز، وهو بانتظار المزامنة عند عودة الإنترنت.");
     return;
    }
-   const response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(item),cache:"no-store"});
+   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
+   let response;try{response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(item),cache:"no-store",signal:controller.signal})}finally{clearTimeout(timeout)}
    const result=await response.json().catch(()=>({}));
-   if(!response.ok||result.success!==true)throw new Error(result.error||"لم يؤكد الخادم حفظ السجل.");
-   setModal("");setNotice("تم حفظ السجل بنجاح.");await reload();
+   if(!response.ok||result.success!==true){
+    const failure=new Error(result.error||"لم يؤكد الخادم حفظ السجل.");
+    failure.queueable=response.status>=500||[401,408,429].includes(response.status);
+    throw failure;
+   }
+   setModal("");setNotice("تم حفظ السجل بنجاح.");await reload({silent:true});
   }catch(error){
-   if(error instanceof TypeError||(typeof navigator!=="undefined"&&!navigator.onLine)){
-    try{
-     await enqueueEducationalOperation({accountId:profile.id,operationId:item.payload.client_operation_id,operation,payload:item.payload});
-     setModal("");setNotice("انقطع الاتصال أثناء الحفظ؛ تم الاحتفاظ بالسجل على هذا الجهاز وسيُزامن عند عودة الإنترنت.");
-    }catch(queueError){setNotice(queueError.message||"تعذر حفظ السجل محليًا.");}
+   if(error instanceof TypeError||error?.name==="AbortError"||error?.queueable||(typeof navigator!=="undefined"&&!navigator.onLine)){
+    try{await queue("تعذر تأكيد الحفظ من الخادم؛ تم الاحتفاظ بالسجل على هذا الجهاز وسيُزامن تلقائيًا.");}
+    catch(queueError){setNotice(queueError.message||"تعذر حفظ السجل محليًا.");}
    }else setNotice(error.message||"تعذر حفظ السجل.");
   }
   finally{saveLock.current=false;setSavingRecord(false)}
  }
  async function saveAttendanceSheet(){
-  if(savingSheet||!prepClass||!prepStudents.length)return;
+  if(savingSheet||!prepClass||!prepStudents.length||!canWrite)return;
   setSavingSheet(true);setNotice("");
-  const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.filter(st=>data.enrollments.some(e=>e.student_id===st.id&&e.class_id===prepClass&&e.start_date<=day.iso&&(!e.end_date||e.end_date>=day.iso))).map(st=>{const mark=attendanceMarks[markKey(day.iso,st.id)];return {student_id:st.id,status:mark==="present"?"present":mark==="deleted"?"delete":"absent"};})})).filter(d=>d.rows.length);
-  if(!days.length){setNotice("لا توجد أيام تحضير مستحقة في هذا الشهر.");setSavingSheet(false);return;}
-  const payload={class_id:prepClass,days,client_operation_id:id()};
+  const operationId=id();
+  const enrolledOn=(studentId,iso)=>data.enrollments.some(e=>e.student_id===studentId&&e.class_id===prepClass&&e.start_date<=iso&&(!e.end_date||e.end_date>=iso));
+  // نرسل الخانات التي تغيّرت فقط، ومع كل خانة القيمة التي رآها المعلم (base) ليكشف الخادم أي تعديل أحدث من جهاز آخر.
+  const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.filter(st=>enrolledOn(st.id,day.iso)).map(st=>{
+   const key=markKey(day.iso,st.id),mark=attendanceMarks[key],entry=draftCells[key];
+   const base=entry?entry.base:(monthAttendance[key]??null);
+   if(!entry&&base&&base!=="present"&&base!=="absent")return null; // متأخر/مستأذن: لا يُغيَّر دون إجراء من المعلم
+   const desired=mark==="present"?"present":mark==="deleted"?"delete":"absent";
+   if((desired==="present"&&base==="present")||(desired==="absent"&&base==="absent")||(desired==="delete"&&base===null))return null;
+   return {student_id:st.id,status:desired,base};
+  }).filter(Boolean)})).filter(d=>d.rows.length);
+  if(!days.length){setNotice("لا توجد تغييرات لحفظها في هذا الشهر.");setSavingSheet(false);return;}
+  const payload={class_id:prepClass,days,client_operation_id:operationId};
   const queueLocally=async message=>{
-   await enqueueEducationalOperation({accountId:profile.id,operationId:payload.client_operation_id,operation:"attendance_month_save",payload});
-   setNotice(message);
+   await enqueueEducationalOperation({accountId:profile.id,operationId,operation:"attendance_month_save",payload,dependencyKey:"month:"+prepClass});
+   setDraftCells({});await refreshOps();setNotice(message);notifyQueueChanged(profile.id);
   };
   try{
    if(typeof navigator!=="undefined"&&!navigator.onLine){
-    await queueLocally("حُفظ دفتر الشهر كاملًا على هذا الجهاز، وسيُرسل تلقائيًا إلى السيرفر عند عودة الإنترنت.");
+    await queueLocally("حُفظ دفتر الشهر على هذا الجهاز، وستتم مزامنته تلقائيًا عند عودة الإنترنت.");
     return;
    }
    const controller=new AbortController();
@@ -214,20 +209,26 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
     response=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"attendance_month_save",payload}),cache:"no-store",signal:controller.signal});
    }finally{clearTimeout(timeout)}
    const result=await response.json().catch(()=>({}));
-   if(!response.ok||result.success!==true){
-    const message=result.error||"تعذر تأكيد حفظ دفتر التحضير.";
-    if(response.status>=500){await queueLocally("تعذر الوصول إلى السيرفر مؤقتًا؛ حُفظ دفتر الشهر على هذا الجهاز وسيُعاد إرساله تلقائيًا.");return;}
-    throw new Error(message);
+   if(response.ok&&result.success===true){
+    setDraftCells({});
+    if(result.conflicts?.length)await saveEducationalConflicts(profile.id,result.conflicts);
+    const extra=(result.conflicts?.length?" · "+result.conflicts.length+" خانة تعارضت مع تعديل أحدث ولم تُستبدل (راجعها من «عناصر تحتاج مراجعة»)":"")+(result.rejected?.length?" · "+result.rejected.length+" خانة لطلاب غير مسجلين في الحلقة بذلك اليوم لم تُحفظ":"");
+    setNotice("تم حفظ دفتر "+monthLabel+" على السيرفر بنجاح؛ الخانات غير المحددة أصبحت غ للغياب."+extra);
+    await reload({silent:true});
+    return;
    }
-   setNotice("تم حفظ دفتر "+monthLabel+" على السيرفر بنجاح؛ الخانات غير المحددة أصبحت غ للغياب.");
-   await reload();
+   if(response.status>=500||[401,408,429].includes(response.status)){
+    await queueLocally(response.status===401?"انتهت جلسة الدخول؛ حُفظ دفتر الشهر على هذا الجهاز وسيُزامن بعد تسجيل الدخول من جديد.":"تعذر تأكيد الحفظ من الخادم مؤقتًا؛ حُفظ دفتر الشهر على هذا الجهاز وستُعاد المزامنة تلقائيًا.");
+    return;
+   }
+   throw new Error(result.error||"تعذر تأكيد حفظ دفتر التحضير.");
   }catch(error){
    const connectionLost=(typeof navigator!=="undefined"&&!navigator.onLine)||error instanceof TypeError||error?.name==="AbortError";
    if(connectionLost){
     try{
-     await queueLocally("انقطع الاتصال قبل تأكيد الحفظ؛ احتُفظ بدفتر الشهر كاملًا على هذا الجهاز وسيُرسل تلقائيًا عند عودة الإنترنت.");
+     await queueLocally("انقطع الاتصال قبل تأكيد الحفظ؛ احتُفظ بدفتر الشهر على هذا الجهاز وسيُرسل تلقائيًا عند عودة الإنترنت.");
     }catch(queueError){
-     setNotice("فشل الاتصال بالسيرفر، وتعذر حفظ نسخة محلية: "+(queueError?.message||"خطأ في التخزين المحلي."));
+     setNotice("فشل الاتصال بالسيرفر، وتعذر حفظ نسخة محلية: "+(queueError?.message||"خطأ في التخزين المحلي.")+" تعديلاتك ما زالت محفوظة كمسودة على الجهاز.");
     }
    }else{
     setNotice(error?.message||"تعذر حفظ دفتر التحضير.");
@@ -246,7 +247,7 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   if(!total){setNotice("لا يوجد طلاب مسجلون في الحلقات المحددة بتاريخ التحضير.");return}
   try{
    if(format==="excel"){
-    const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون الإدارية";wb.title="كشف تحضير الطلاب";wb.created=new Date();
+    const ExcelJS=(await import("exceljs")).default;const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون الإدارية";wb.title="كشف تحضير الطلاب";wb.created=new Date();
     for(const item of report){
      const ws=wb.addWorksheet(item.className.slice(0,31),{views:[{rightToLeft:true,state:"frozen",ySplit:4}]});
      ws.mergeCells("A1:E1");ws.getCell("A1").value="منظومة عَون الإدارية · مسجد التراحم";ws.getCell("A1").font={bold:true,size:16,color:{argb:"FF174C35"}};
@@ -364,8 +365,10 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
  return <main className="records-page" dir="rtl">
   {notice&&<div className="records-toast" role="status">{notice}<button onClick={()=>setNotice("")} aria-label="إغلاق"><CloseIcon size={16}/></button></div>}
   <AppHeader profile={profile} />
+  <OfflineSyncBar status={syncStatus} onOpenReview={()=>{setTab("attendance");setTimeout(()=>document.getElementById("sync-review")?.scrollIntoView({behavior:"smooth"}),80)}}/>
   <section className="records-page-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>السجل التعليمي</h1><p>إدارة ومتابعة رحلة الطالب التعليمية</p></div><div className="records-export-group"><button className="records-export" onClick={exportExcel}>تصدير Excel</button><button className="records-export records-export-pdf" onClick={exportPdf}>تصدير شامل</button><button className="records-export" onClick={exportAttendancePdf}>تصدير الحضور</button></div></section>
-  <section className="records-status"><span className="status-dot"></span>{typeof navigator!=="undefined"&&!navigator.onLine?"وضع دون اتصال · السجلات الجديدة تحفظ محليًا":"متصل · يتم التحقق من الحساب ومزامنة السجلات"}<span>بانتظار المزامنة: {offlineQueue.pending}</span>{offlineQueue.needs_review>0&&<strong>تحتاج مراجعة: {offlineQueue.needs_review}</strong>}{offlineQueue.failed>0&&<strong>فشلت: {offlineQueue.failed}</strong>}<button type="button" onClick={reload}>تحديث السجلات</button></section>
+  <section className="records-status"><span className="status-dot"></span>{typeof navigator!=="undefined"&&!navigator.onLine?"وضع دون اتصال · السجلات الجديدة تحفظ محليًا":"متصل · يتم التحقق من الحساب ومزامنة السجلات"}<span>بانتظار المزامنة: {syncStatus.pending}</span>{syncStatus.needsReview>0&&<strong>تحتاج مراجعة: {syncStatus.needsReview}</strong>}{syncStatus.failed>0&&<strong>فشلت: {syncStatus.failed}</strong>}<button type="button" onClick={reload}>تحديث السجلات</button></section>
+  {canWrite&&<SyncReviewPanel accountId={profile.id} studentMap={studentMap} classMap={classMap} readOnly={!canWrite}/>}
   <section className="records-filters"><label>الحلقة<select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">كل الحلقات</option>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>الطالب<select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="all">كل الطلاب</option>{scopedStudents.map(s=><option key={s.id} value={s.id}>{nameOf(s)}</option>)}</select></label><label>من تاريخ<DateField value={from} onChange={e=>setFrom(e.target.value)}/></label><label>إلى تاريخ<DateField value={to} onChange={e=>setTo(e.target.value)}/></label></section>
   <section className="records-kpis"><article><small>الطلاب</small><strong>{scopedStudents.length}</strong><span>ضمن النطاق المحدد</span></article><article><small>نسبة الحضور</small><strong>{attendanceRate}%</strong><span>{attendance.length} سجل حضور</span></article><article><small>الحفظ والمراجعة</small><strong>{memorization.length}</strong><span>سجل تعليمي</span></article><article><small>متوسط الاختبارات</small><strong>{averageScore}%</strong><span>{resultsFiltered.length} نتيجة مسجلة</span></article><article><small>يحتاجون متابعة</small><strong>{followUpStudents.length}</strong><span>حسب الحضور ومستوى الإتقان</span></article></section>
   <nav className="records-tabs">{[["overview","نظرة عامة"],["attendance","تحضير الطلاب"],["memorization","الحفظ والمراجعة"],["exams","الاختبارات والنتائج"],["notes","ملاحظات المعلمين"],["audit","سجل التغييرات"]].map(([k,v])=><button className={tab===k?"active":""} key={k} onClick={()=>setTab(k)}>{v}</button>)}</nav>

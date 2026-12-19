@@ -7,7 +7,10 @@ import { CheckIcon } from "../../components/ui/Icons";
 import { SkeletonTable } from "../../components/ui/Loaders";
 import { useAppUI } from "../../components/AppUIProvider";
 import { formatDate as sharedFormatDate } from "../../../lib/dates";
-import {enqueueEducationalOperation,listEducationalOperations,acknowledgeEducationalOperations,updateEducationalOperationStatus,readEducationalOfflineMeta,saveEducationalOfflineMeta} from "../../../lib/educationalOfflineStore";
+import {enqueueEducationalOperation,listEducationalOperations,readEducationalOfflineMeta,saveEducationalOfflineMeta} from "../../../lib/educationalOfflineStore";
+import {notifyQueueChanged} from "../../../lib/offlineSync";
+import useOfflineSync from "../../components/useOfflineSync";
+import OfflineSyncBar from "../../components/OfflineSyncBar";
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`},formatDate=value=>{if(!value)return "—";const [y,m,d]=String(value).slice(0,10).split("-");return y&&m&&d?`${d}/${m}/${y}`:String(value)},uid=()=>crypto.randomUUID(),key=id=>`awn-teacher-attendance-v1:${id}`;
 async function warm(){
  await navigator.serviceWorker.register("/educational-sw.js",{scope:"/"});const reg=await navigator.serviceWorker.ready,w=reg.active||navigator.serviceWorker.controller;if(!w)throw Error("تعذر تشغيل مكوّن العمل دون اتصال.");
@@ -35,23 +38,14 @@ export default function TeacherAttendanceClient({profile}){
  },[profile.id,profile.role,refreshQueue]);
  useEffect(()=>{load()},[load]);
  useEffect(()=>{M(Object.fromEntries(teachers.map(t=>[t.id,existing[t.id]?.status!=="absent"])));N(Object.fromEntries(teachers.map(t=>[t.id,existing[t.id]?.notes||""])))},[teachers,date,existing]);
- useEffect(()=>{
-  let active=true,running=false;const sync=async()=>{if(running||!navigator.onLine)return;running=true;let syncedCount=0;try{
-   const interrupted=await listEducationalOperations(profile.id,"syncing");for(const x of interrupted.filter(x=>x.operation==="teacher_attendance"))await updateEducationalOperationStatus(x.operationId,"pending","استُعيدت العملية بعد إغلاق التطبيق.");
-   const pending=await listEducationalOperations(profile.id,"pending");
-   for(const x of pending.filter(x=>x.operation==="teacher_attendance")){await updateEducationalOperationStatus(x.operationId,"syncing");try{
-    const res=await fetch("/api/educational-records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({operation:"teacher_attendance",payload:x.payload})}),j=await res.json().catch(()=>({}));
-    if(res.ok&&j.success){await acknowledgeEducationalOperations(profile.id,[x.operationId]);syncedCount+=1}else if([400,403,404,409].includes(res.status))await updateEducationalOperationStatus(x.operationId,"needs_review",j.error);else{await updateEducationalOperationStatus(x.operationId,"pending",j.error);break}
-   }catch(e){await updateEducationalOperationStatus(x.operationId,"pending",e.message);break}}
-   if(active){await refreshQueue();if(navigator.onLine&&syncedCount>0)await load()}
-  }finally{running=false}};window.addEventListener("online",sync);const timer=setInterval(sync,20000);return()=>{active=false;window.removeEventListener("online",sync);clearInterval(timer)}
- },[profile.id,load,refreshQueue]);
+ const syncStatus=useOfflineSync(profile.id,{onSynced:()=>{load()}});
+ useEffect(()=>{refreshQueue().catch(()=>{})},[syncStatus.pending,syncStatus.needsReview,syncStatus.failed,refreshQueue]);
  async function save(){
   if(saving)return;const targets=teachers.filter(t=>!existing[t.id]);if(!targets.length){Q("تم تسجيل جميع المعلمين لهذا التاريخ.");return}S(true);E("");Q("");
   try{for(const t of targets){const p={teacher_id:t.id,attendance_date:date,status:marks[t.id]===false?"absent":"present",notes:notes[t.id]||"",client_operation_id:uid()};
    if(!navigator.onLine){await enqueueEducationalOperation({accountId:profile.id,operationId:p.client_operation_id,operation:"teacher_attendance",payload:p});R(rows=>[...rows,{...p,id:p.client_operation_id,teacher_name:t.full_name}]);continue}
    const res=await fetch("/api/teacher-attendance",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)}),j=await res.json().catch(()=>({}));if(!res.ok||!j.success)throw Error(j.error||"تعذر حفظ سجل أحد المعلمين.");
-  }Q(navigator.onLine?"تم حفظ تحضير المعلمين.":"حُفظ التحضير محليًا وسيُزامن عند عودة الاتصال.");if(navigator.onLine)await load();else await refreshQueue()
+  }Q(navigator.onLine?"تم حفظ تحضير المعلمين.":"حُفظ التحضير محليًا وسيُزامن عند عودة الاتصال.");if(navigator.onLine)await load();else{await refreshQueue();notifyQueueChanged(profile.id)}
   }catch(e){E(e.message)}finally{S(false)}
  }
  async function exportExcel(){
@@ -94,6 +88,7 @@ export default function TeacherAttendanceClient({profile}){
  const present=teachers.filter(t=>existing[t.id]?.status==="present").length,absent=teachers.filter(t=>existing[t.id]?.status==="absent").length;
  return <main className="teacher-attendance-page" dir="rtl">
   <AppHeader profile={profile} />
+  <OfflineSyncBar status={syncStatus}/>
   <div className="ta-page-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>تحضير المعلمين</h1><p>قسم مستقل لتسجيل حضور المعلمين وغيابهم وملاحظاتهم.</p></div><button className="ta-header-refresh" onClick={load} disabled={loading}>تحديث</button></div>
   <section className="ta-export-toolbar" aria-label="تصدير تحضير المعلمين"><div><strong>تصدير السجلات</strong><small>اختر صيغة التقرير المطلوبة</small></div><div className="ta-export-buttons"><button className="ta-export-excel" onClick={exportExcel} disabled={!filteredRecords.length}>تصدير Excel</button><button className="ta-export-pdf" onClick={exportPdf} disabled={!filteredRecords.length}>تصدير PDF</button></div></section>
   <section className="ta-status"><span>{typeof navigator!=="undefined"&&navigator.onLine?"متصل":"دون اتصال"}</span><span>بانتظار المزامنة: {queue.pending}</span>{queue.needs_review>0&&<span>تحتاج مراجعة: {queue.needs_review}</span>}{queue.failed>0&&<span>فشلت: {queue.failed}</span>}</section>

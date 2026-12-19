@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --import ./tests/register.mjs --test tests/offline-sync.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

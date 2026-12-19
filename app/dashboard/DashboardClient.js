@@ -5,6 +5,8 @@ import AppHeader from "../components/AppHeader";
 import { usePreview } from "../components/PreviewContext";
 import { CloseIcon } from "../components/ui/Icons";
 import { formatDateTime } from "../../lib/dates";
+import useOfflineSync from "../components/useOfflineSync";
+import OfflineSyncBar from "../components/OfflineSyncBar";
 import {
   saveEducationalSnapshot,
   listEducationalOperations,
@@ -147,6 +149,7 @@ async function prepareOffline(profile, onProgress) {
 
 export default function DashboardClient({ profile, previewMode = false }) {
   const preview = usePreview();
+  const syncStatus = useOfflineSync(profile.id, { enabled: !previewMode && profile.role !== "guardian" });
   const [unreadActivities, setUnreadActivities] = useState(0);
   const [offlineStatus, setOfflineStatus] = useState({
     state: "loading",
@@ -258,6 +261,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
     return (
       <main className="dashboard-page" dir="rtl">
         <AppHeader profile={profile} />
+        {!previewMode && <OfflineSyncBar status={syncStatus} />}
         {offlineSyncNotice}
         <div className="dashboard-content">
           <section className="offline-dashboard-card offline-not-ready">
@@ -273,6 +277,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
   return (
     <main className="dashboard-page" dir="rtl">
       <AppHeader profile={profile} />
+        {!previewMode && <OfflineSyncBar status={syncStatus} />}
         {offlineSyncNotice}
       <div className="dashboard-content">
         <section className="dashboard-welcome">
