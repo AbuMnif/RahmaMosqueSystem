@@ -244,6 +244,7 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   });
   const total=report.reduce((sum,item)=>sum+item.students.length,0);
   if(!total){setNotice("لا يوجد طلاب مسجلون في الحلقات المحددة بتاريخ التحضير.");return}
+  const done=format==="pdf"?ui.busy("جارٍ تجهيز دفاتر التحضير..."):()=>{};
   try{
    if(format==="excel"){
     const ExcelJS=(await import("exceljs")).default;const wb=new ExcelJS.Workbook();wb.creator="منظومة عَون الإدارية";wb.title="كشف تحضير الطلاب";wb.created=new Date();
@@ -286,7 +287,7 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
 
    }
    setNotice(`تم تصدير ${report.length} كشفًا لـ ${total} طالبًا.`);
-  }catch(error){console.error("Preparation export failed",error);setNotice("تعذر إنشاء ملف التحضير. حاول مرة أخرى.")}
+  }catch(error){console.error("Preparation export failed",error);setNotice("تعذر إنشاء ملف التحضير. حاول مرة أخرى.")}finally{done()}
  }
  function openForm(kind){setForm(f=>({...f,class_id:"",student_id:"",exam_id:"",attendance_date:today(),record_date:today(),note_date:today(),exam_date:today()}));setModal(kind)}
  async function submit(e){e.preventDefault();let op=modal,p={...form};if(op==="attendance")delete p.record_date;if(op==="memorization")delete p.attendance_date;if(op==="note")delete p.attendance_date;if(op==="exam")delete p.student_id;if(op==="exam_result"){const selectedExam=data.exams.find(x=>x.id===p.exam_id);if(!selectedExam){setNotice("اختر اختبارًا صحيحًا أولًا.");return}p.class_id=selectedExam.class_id;}await save(op,p)}
@@ -337,9 +338,31 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
    const head=(title,sub)=>`<header><b>منظومة عَون الإدارية · مسجد التراحم</b><h1>${esc(title)}</h1><p>${esc(sub)}</p></header>`;
    const meta=[["الحلقات",classFilter==="all"?"جميع الحلقات":classMap[classFilter]||"—"],["الطلاب",studentFilter==="all"?"جميع الطلاب":studentMap[studentFilter]||"—"],["من تاريخ",from?formatDate(from):"بداية السجلات"],["إلى تاريخ",to?formatDate(to):"حتى تاريخ التصدير"],["تاريخ الإنشاء",formatDate(today())]];
    pages.push(`<article class="p"><div>${head("تقرير السجل التعليمي","تقرير شامل وفق عوامل التصفية المحددة")}<div class="meta">${meta.map(([k,v])=>`<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("")}</div><h2>ملخص المؤشرات</h2><div class="stats">${summary.map(x=>`<div><small>${esc(x["المؤشر"])}</small><strong>${esc(x["القيمة"])}</strong></div>`).join("")}</div></div><footer>منظومة عَون الإدارية · مسجد التراحم</footer></article>`);
-   for(const sheet of sheets.slice(2)){const rows=sheet.rows||[],keys=rows.length?Object.keys(rows[0]):["البيان"],parts=rows.length?Array.from({length:Math.ceil(rows.length/12)},(_,i)=>rows.slice(i*12,(i+1)*12)):[[]];parts.forEach((part,i)=>pages.push(`<article class="p">${head(sheet.name+(parts.length>1?" · متابعة "+(i+1):""),"السجلات التفصيلية · إجمالي القسم: "+rows.length)}<table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${part.length?part.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k])}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${keys.length}">لا توجد بيانات ضمن النطاق المحدد</td></tr>`}</tbody></table><footer>منظومة عَون الإدارية · مسجد التراحم</footer></article>`))}
+   for(const sheet of sheets.slice(2)){
+    if(sheet.name==="الحضور"){
+     const calendar=getCalendar(),classes=data.classes.filter(cls=>classFilter==="all"||cls.id===classFilter);
+     for(const cls of classes){
+      const classRecords=attendance.filter(row=>row.class_id===cls.id);
+      const monthMap=new Map();
+      classRecords.forEach(row=>{const h=calendar.fromISO(row.attendance_date);if(h){const key=h.year+"-"+String(h.month).padStart(2,"0");if(!monthMap.has(key))monthMap.set(key,{year:h.year,month:h.month,label:calendar.months[h.month-1]+" "+h.year+" "+calendar.suffix})}});
+      const months=[...monthMap.values()].sort((a,b)=>(b.year*12+b.month)-(a.year*12+a.month));
+      for(const month of months){
+       const grid=calendar.grid(month.year,month.month),days=grid.days.filter(day=>(!from||day.iso>=from)&&(!to||day.iso<=to));
+       if(!days.length)continue;
+       const first=grid.days[0]?.iso,last=grid.days.at(-1)?.iso;
+       const students=scopedStudents.filter(student=>data.enrollments.some(enrollment=>enrollment.student_id===student.id&&enrollment.class_id===cls.id&&enrollment.start_date<=last&&(!enrollment.end_date||enrollment.end_date>=first)));
+       if(!students.length)continue;
+       const marks=new Map(classRecords.filter(row=>row.attendance_date>=first&&row.attendance_date<=last).map(row=>[row.attendance_date+"|"+row.student_id,row.status]));
+       pages.push(`<article class="p attendance-book"><header><b>دفتر التحضير الشهري</b><h1>${esc(cls.name)}</h1><p>${esc(month.label)}</p></header><table><thead><tr><th class="book-number">م</th><th class="book-name">اسم الطالب</th>${days.map(day=>`<th>${day.day}</th>`).join("")}</tr><tr><th></th><th></th>${days.map(day=>`<th>${WEEKDAYS_SHORT[(new Date(day.iso+"T00:00:00Z").getUTCDay()+1)%7]}</th>`).join("")}</tr></thead><tbody>${students.map((student,index)=>`<tr><td>${index+1}</td><td class="book-name">${esc(nameOf(student))}</td>${days.map(day=>{const status=marks.get(day.iso+"|"+student.id);return `<td>${day.iso>todayISO()?"—":status==="present"?"✓":status==="absent"?"غ":status?(attendanceLabels[status]||status):"—"}</td>`}).join("")}</tr>`).join("")}</tbody></table><footer>${esc(cls.name)} · ${esc(month.label)}</footer></article>`);
+      }
+     }
+     continue;
+    }
+    const rows=sheet.rows||[],keys=rows.length?Object.keys(rows[0]):["البيان"],parts=rows.length?Array.from({length:Math.ceil(rows.length/12)},(_,i)=>rows.slice(i*12,(i+1)*12)):[[]];
+    parts.forEach((part,i)=>pages.push(`<article class="p">${head(sheet.name+(parts.length>1?" · متابعة "+(i+1):""),"السجلات التفصيلية · إجمالي القسم: "+rows.length)}<table><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${part.length?part.map(row=>`<tr>${keys.map(k=>`<td>${esc(row[k])}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${keys.length}">لا توجد بيانات ضمن النطاق المحدد</td></tr>`}</tbody></table><footer>منظومة عَون الإدارية · مسجد التراحم</footer></article>`));
+   }
    root=document.createElement("div");root.dir="rtl";root.style.cssText="position:fixed;left:-20000px;top:0;width:1100px";
-   root.innerHTML=`<style>.p{width:1100px;height:760px;box-sizing:border-box;padding:40px 46px;background:white;color:#202820;direction:rtl;font-family:Arial,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden}.p header{border-bottom:5px solid #42c82d;padding-bottom:18px;margin-bottom:20px}.p header b{font-size:19px;color:#279a25}.p h1{font-size:31px;color:#174c35;margin:10px 0 5px}.p header p{font-size:16px;color:#68756c;margin:0}.p .meta,.p .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}.p .meta div,.p .stats div{background:#f1f6ef;border:1px solid #dce6d8;border-radius:9px;padding:13px}.p small{display:block;color:#68756c;font-size:14px;margin-bottom:7px}.p .meta b,.p .stats strong{font-size:17px;color:#174c35}.p h2{font-size:22px;color:#174c35;margin:4px 0 12px}.p table{width:100%;border-collapse:collapse;font-size:15px}.p th{background:#174c35;color:white;padding:13px 11px;text-align:right;border:1px solid #174c35}.p td{padding:12px 11px;border:1px solid #dce5dc;text-align:right;line-height:1.45;overflow-wrap:anywhere}.p tbody tr:nth-child(even){background:#f5f8f3}.p footer{margin-top:auto;padding-top:12px;border-top:1px solid #dce6d8;text-align:center;color:#68756c;font-size:12px}</style>${pages.join("")}`;
+   root.innerHTML=`<style>.p{width:1100px;height:760px;box-sizing:border-box;padding:40px 46px;background:white;color:#202820;direction:rtl;font-family:Arial,Tahoma,sans-serif;display:flex;flex-direction:column;overflow:hidden}.p header{border-bottom:5px solid #42c82d;padding-bottom:18px;margin-bottom:20px}.p header b{font-size:19px;color:#279a25}.p h1{font-size:31px;color:#174c35;margin:10px 0 5px}.p header p{font-size:16px;color:#68756c;margin:0}.p .meta,.p .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:20px}.p .meta div,.p .stats div{background:#f1f6ef;border:1px solid #dce6d8;border-radius:9px;padding:13px}.p small{display:block;color:#68756c;font-size:14px;margin-bottom:7px}.p .meta b,.p .stats strong{font-size:17px;color:#174c35}.p h2{font-size:22px;color:#174c35;margin:4px 0 12px}.p table{width:100%;border-collapse:collapse;font-size:15px}.p th{background:#174c35;color:white;padding:13px 11px;text-align:right;border:1px solid #174c35}.p td{padding:12px 11px;border:1px solid #dce5dc;text-align:right;line-height:1.45;overflow-wrap:anywhere}.p tbody tr:nth-child(even){background:#f5f8f3}.p.attendance-book table{table-layout:fixed;font-size:9px}.p.attendance-book th,.p.attendance-book td{padding:5px 2px;text-align:center;line-height:1.2}.p.attendance-book th.book-name,.p.attendance-book td.book-name{width:145px;text-align:right;font-weight:bold}.p.attendance-book th.book-number,.p.attendance-book td:first-child{width:25px}.p footer{margin-top:auto;padding-top:12px;border-top:1px solid #dce6d8;text-align:center;color:#68756c;font-size:12px}</style>${pages.join("")}`;
    document.body.appendChild(root);const [{default:html2canvas},{jsPDF}]=await Promise.all([import("html2canvas"),import("jspdf")]);const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true}),nodes=[...root.querySelectorAll(".p")];
    for(let i=0;i<nodes.length;i++){const c=await html2canvas(nodes[i],{scale:1.8,backgroundColor:"#fff",useCORS:true,logging:false});if(i)pdf.addPage("a4","landscape");pdf.addImage(c.toDataURL("image/jpeg",.96),"JPEG",0,0,297,210,undefined,"FAST")}
    pdf.save("تقرير-السجل-التعليمي-"+today()+".pdf");setNotice("تم إنشاء التقرير في "+nodes.length+" صفحات واضحة وتنزيله مباشرة.");
