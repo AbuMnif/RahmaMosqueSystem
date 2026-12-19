@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           rsync -a --delete \
             --exclude='.git/' \
-            --exclude='.github/workflows/replace-from-zip.yml' \
+            --exclude='.github/workflows/' \
             "$SOURCE_ROOT/" ./
           rm -f RahmaMosqueSystem-offline-sync.zip
 
