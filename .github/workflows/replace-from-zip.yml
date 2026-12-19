@@ -1,0 +1,79 @@
+name: Replace repository from uploaded ZIP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "RahmaMosqueSystem-offline-sync.zip"
+      - ".github/workflows/replace-from-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: replace-main-from-zip
+  cancel-in-progress: false
+
+jobs:
+  replace:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Validate and extract uploaded archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f RahmaMosqueSystem-offline-sync.zip
+          mkdir -p /tmp/awon-source
+          python - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          archive = "RahmaMosqueSystem-offline-sync.zip"
+          target = "/tmp/awon-source"
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              for name in z.namelist():
+                  p = PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+              z.extractall(target)
+          PY
+          ROOT="$(find /tmp/awon-source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          if [ -z "$ROOT" ]; then
+            ROOT="/tmp/awon-source"
+          fi
+          test -f "$ROOT/package.json"
+          echo "SOURCE_ROOT=$ROOT" >> "$GITHUB_ENV"
+
+      - name: Replace tracked project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/replace-from-zip.yml' \
+            "$SOURCE_ROOT/" ./
+          rm -f RahmaMosqueSystem-offline-sync.zip
+
+      - name: Commit complete replacement
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No repository changes to commit."
+            exit 0
+          fi
+          git commit -m "Replace project with offline-sync ZIP release"
+          git push origin HEAD:main
