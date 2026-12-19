@@ -1,6 +1,5 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import { exportWorkbook } from "../../../lib/exportUtils";
 import AppHeader from "../../components/AppHeader";
 import DateField from "../../components/ui/DateField";
 import { CheckIcon, CloseIcon, PlusIcon } from "../../components/ui/Icons";
@@ -288,22 +287,6 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
    {name:"سجل التدقيق",rows:rows(data.auditLogs||[],[["created_at","وقت العملية"],["record_table","نوع السجل"],["record_id","معرّف السجل"],["action","العملية"],["changed_by_name","بواسطة"]])}
   ];
  }
- async function exportExcel(){
-  if(exportLock.current)return;exportLock.current=true;const done=ui.busy("جارٍ تجهيز ملف Excel...");
-  try{await exportExcelInner()}finally{done();exportLock.current=false}
- }
- async function exportExcelInner(){
-  try{
-   const source=exportRows();
-   const ordered=[source[1],source[0],...source.slice(2)];
-   const sheets=ordered.map(item=>{
-    const keys=item.rows.length?Object.keys(item.rows[0]):["البيان"];
-    return {name:item.name,title:item.name,columns:keys.map(key=>({header:key,key,type:key==="تاريخ"||key==="تاريخ الميلاد"?"date":"text"})),rows:item.rows};
-   });
-   const result=await exportWorkbook({filename:"تقرير-السجل-التعليمي-"+today(),title:"تقرير السجل التعليمي",sheets});
-   setNotice("تم إنشاء ملف Excel كامل ومنسق يضم "+result.rows+" صفًا موزعة على "+result.sheets+" أوراق.");
-  }catch(e){console.error("Excel export",e);setNotice("تعذر إنشاء ملف Excel.");}
- }
  async function exportAttendancePdf(){
   if(!prepClass){setNotice("اختر الحلقة أولًا من دفتر التحضير الشهري.");return}
   if(exportLock.current)return;exportLock.current=true;const done=ui.busy("جارٍ تجهيز كشف الحضور...");let root=null;
@@ -366,7 +349,7 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   {notice&&<div className="records-toast" role="status">{notice}<button onClick={()=>setNotice("")} aria-label="إغلاق"><CloseIcon size={16}/></button></div>}
   <AppHeader profile={profile} />
   <OfflineSyncBar status={syncStatus} onOpenReview={()=>{setTab("attendance");setTimeout(()=>document.getElementById("sync-review")?.scrollIntoView({behavior:"smooth"}),80)}}/>
-  <section className="records-page-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>السجل التعليمي</h1><p>إدارة ومتابعة رحلة الطالب التعليمية</p></div><div className="records-export-group"><button className="records-export" onClick={exportExcel}>تصدير Excel</button><button className="records-export records-export-pdf" onClick={exportPdf}>تصدير شامل</button><button className="records-export" onClick={exportAttendancePdf}>تصدير الحضور</button></div></section>
+  <section className="records-page-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>السجل التعليمي</h1><p>إدارة ومتابعة رحلة الطالب التعليمية</p></div><div className="records-export-group"><button className="records-export" onClick={exportAttendancePdf}>تصدير الحضور</button><button className="records-export records-export-pdf" onClick={exportPdf}>تصدير شامل</button></div></section>
   <section className="records-status"><span className="status-dot"></span>{typeof navigator!=="undefined"&&!navigator.onLine?"وضع دون اتصال · السجلات الجديدة تحفظ محليًا":"متصل · يتم التحقق من الحساب ومزامنة السجلات"}<span>بانتظار المزامنة: {syncStatus.pending}</span>{syncStatus.needsReview>0&&<strong>تحتاج مراجعة: {syncStatus.needsReview}</strong>}{syncStatus.failed>0&&<strong>فشلت: {syncStatus.failed}</strong>}<button type="button" onClick={reload}>تحديث السجلات</button></section>
   {canWrite&&<SyncReviewPanel accountId={profile.id} studentMap={studentMap} classMap={classMap} readOnly={!canWrite}/>}
   <section className="records-filters"><label>الحلقة<select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="all">كل الحلقات</option>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>الطالب<select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="all">كل الطلاب</option>{scopedStudents.map(s=><option key={s.id} value={s.id}>{nameOf(s)}</option>)}</select></label><label>من تاريخ<DateField value={from} onChange={e=>setFrom(e.target.value)}/></label><label>إلى تاريخ<DateField value={to} onChange={e=>setTo(e.target.value)}/></label></section>
