@@ -241,8 +241,8 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   const selectedClasses=data.classes.filter(item=>prepExportClasses.includes(item.id));
   if(!selectedClasses.length){setNotice("حدد حلقة واحدة على الأقل، أو اختر جميع الحلقات.");return}
   const report=selectedClasses.map(cls=>{
-   const students=data.students.filter(student=>data.enrollments.some(enrollment=>enrollment.student_id===student.id&&enrollment.class_id===cls.id&&enrollment.start_date<=prepDate&&(!enrollment.end_date||enrollment.end_date>=prepDate)));
    const records=new Map(data.attendance.filter(row=>row.class_id===cls.id&&row.attendance_date===prepDate).map(row=>[row.student_id,row]));
+   const students=data.students.filter(student=>records.has(student.id)||data.enrollments.some(enrollment=>enrollment.student_id===student.id&&enrollment.class_id===cls.id&&enrollment.start_date<=prepDate&&(!enrollment.end_date||enrollment.end_date>=prepDate)));
    return {className:cls.name,students:students.map((student,index)=>{const record=records.get(student.id);return {number:index+1,name:nameOf(student)||"—",status:record?(attendanceLabels[record.status]||record.status):"غير مسجل",notes:record?.notes||""}})};
   });
   const total=report.reduce((sum,item)=>sum+item.students.length,0);
