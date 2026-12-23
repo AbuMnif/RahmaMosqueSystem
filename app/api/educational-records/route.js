@@ -140,7 +140,7 @@ export async function POST(request) {
       const db={
         async ledgerGet(id){const r=await admin.from("attendance_sync_operations").select("result,actor_id").eq("client_operation_id",id).maybeSingle();if(r.error){if(r.error.code==="42P01"||r.error.code==="PGRST205")throw {code:"LEDGER_MISSING"};throw r.error;}return r.data;},
         async ledgerPut(id,actorId,cls,result){const r=await admin.from("attendance_sync_operations").insert({client_operation_id:id,actor_id:actorId,class_id:cls,result});if(r.error&&r.error.code!=="23505")console.error("attendance_sync_operations insert failed",r.error);},
-        loadEnrollments:(cls,maxDate)=>fetchAllRows(()=>admin.from("student_enrollments").select("student_id,start_date,end_date").eq("class_id",cls).lte("start_date",maxDate).order("id"),null),
+        loadEnrollments:(cls)=>fetchAllRows(()=>admin.from("student_enrollments").select("student_id,start_date,end_date").eq("class_id",cls).order("id"),null),
         loadExisting:(cls,minDate,maxDate)=>fetchAllRows(()=>admin.from("attendance_records").select("id,student_id,attendance_date,status").eq("class_id",cls).gte("attendance_date",minDate).lte("attendance_date",maxDate).order("id"),null),
         // استخدم جلسة المستخدم المصادق عليه في عمليات السجلات التعليمية حتى ترى
         // دوال الحماية auth.uid() الصحيح؛ لا تستخدم service-role في كتابة هذه الجداول.
