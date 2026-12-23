@@ -72,7 +72,8 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
  const monthChoices=useMemo(()=>{if(!selectedHijri)return[];const out=[];for(let delta=-24;delta<=12;delta++){const n=selectedHijri.year*12+selectedHijri.month-1+delta,y=Math.floor(n/12),m=((n%12)+12)%12+1,g=calendar.grid(y,m);if(g.days.length)out.push({value:g.days[0].iso,label:calendar.months[m-1]+" "+y+" "+calendar.suffix})}return out},[selectedHijri?.year,selectedHijri?.month]);
  const monthStart=monthGrid.days[0]?.iso||prepDate,monthEnd=monthGrid.days.at(-1)?.iso||prepDate;
  const markKey=(date,studentId)=>date+"|"+studentId;
- const prepStudents=useMemo(()=>data.students.filter(student=>data.enrollments.some(e=>e.student_id===student.id&&e.class_id===prepClass&&e.start_date<=monthEnd&&(!e.end_date||e.end_date>=monthStart))),[data.students,data.enrollments,prepClass,monthStart,monthEnd]);
+ const rosterCutoff=todayISO();
+ const prepStudents=useMemo(()=>data.students.filter(student=>data.enrollments.some(e=>e.student_id===student.id&&e.class_id===prepClass&&e.start_date<=rosterCutoff)),[data.students,data.enrollments,prepClass,rosterCutoff]);
  const monthAttendance=useMemo(()=>Object.fromEntries(data.attendance.filter(r=>r.class_id===prepClass&&r.attendance_date>=monthStart&&r.attendance_date<=monthEnd).map(r=>[markKey(r.attendance_date,r.student_id),r.status])),[data.attendance,prepClass,monthStart,monthEnd]);
  useEffect(()=>{if(!prepClass&&data.classes.length)setPrepClass(data.classes[0].id)},[data.classes,prepClass]);
  // مسودة دفتر التحضير: كل تعديل لم يُحفظ بعد يُخزَّن في IndexedDB فلا يضيع بتحديث الصفحة أو إغلاق التطبيق.
@@ -182,9 +183,11 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
   const operationId=id();
   const enrolledOn=(studentId,iso)=>data.enrollments.some(e=>e.student_id===studentId&&e.class_id===prepClass&&e.start_date<=iso&&(!e.end_date||e.end_date>=iso));
   // نرسل الخانات التي تغيّرت فقط، ومع كل خانة القيمة التي رآها المعلم (base) ليكشف الخادم أي تعديل أحدث من جهاز آخر.
-  const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.filter(st=>enrolledOn(st.id,day.iso)).map(st=>{
+  const days=monthGrid.days.filter(d=>d.iso<=todayISO()).map(day=>({attendance_date:day.iso,rows:prepStudents.map(st=>{
    const key=markKey(day.iso,st.id),mark=attendanceMarks[key],entry=draftCells[key];
    const base=entry?entry.base:(monthAttendance[key]??null);
+   // قبل تاريخ تسجيل الطالب: لا نحوّل الخانة الفارغة إلى غياب تلقائيًا؛ لا تُحفظ إلا إذا حدّد المعلم حالتها.
+   if(!enrolledOn(st.id,day.iso)&&!entry)return null;
    if(!entry&&base&&base!=="present"&&base!=="absent")return null; // متأخر/مستأذن: لا يُغيَّر دون إجراء من المعلم
    const desired=mark==="present"?"present":mark==="deleted"?"delete":"absent";
    if((desired==="present"&&base==="present")||(desired==="absent"&&base==="absent")||(desired==="delete"&&base===null))return null;
@@ -211,8 +214,8 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
    if(response.ok&&result.success===true){
     setDraftCells({});
     if(result.conflicts?.length)await saveEducationalConflicts(profile.id,result.conflicts);
-    const extra=(result.conflicts?.length?" · "+result.conflicts.length+" خانة تعارضت مع تعديل أحدث ولم تُستبدل (راجعها من «عناصر تحتاج مراجعة»)":"")+(result.rejected?.length?" · "+result.rejected.length+" خانة لطلاب غير مسجلين في الحلقة بذلك اليوم لم تُحفظ":"");
-    setNotice("تم حفظ دفتر "+monthLabel+" على السيرفر بنجاح؛ الخانات غير المحددة أصبحت غ للغياب."+extra);
+    const extra=(result.conflicts?.length?" · "+result.conflicts.length+" خانة تعارضت مع تعديل أحدث ولم تُستبدل (راجعها من «عناصر تحتاج مراجعة»)":"")+(result.rejected?.length?" · "+result.rejected.length+" خانة لطلاب غير مرتبطين بهذه الحلقة لم تُحفظ":"");
+    setNotice("تم حفظ دفتر "+monthLabel+" على السيرفر بنجاح؛ الخانات الفارغة داخل فترة تسجيل الطالب سُجلت غيابًا."+extra);
     await reload({silent:true});
     return;
    }
@@ -406,11 +409,11 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
     </div>
    </section>}
    {tab==="attendance"&&<section className="records-panel records-attendance-panel">
-    <div className="records-panel-heading"><div><h2>دفتر التحضير الشهري</h2><p>يعرض التحضير السابق المسجل. ✓ حاضر، وغ غائب بعد الحفظ. يمكنك الرجوع لأي شهر وتعديل سجلاته.</p></div><span className="records-roster-count">{prepStudents.length} طالب</span></div>
+    <div className="records-panel-heading"><div><h2>دفتر التحضير الشهري</h2><p>يعرض طلاب الحلقة، ويمكنك استكمال التحضير للأيام السابقة حتى لو أُضيف الطالب للنظام لاحقًا. ✓ حاضر، وغ غائب بعد الحفظ.</p></div><span className="records-roster-count">{prepStudents.length} طالب</span></div>
     <div className="records-roster-controls"><label>الحلقة<select value={prepClass} onChange={e=>setPrepClass(e.target.value)}><option value="">اختر الحلقة</option>{data.classes.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><div className="records-month-nav"><button type="button" onClick={()=>moveAttendanceMonth(-1)}>‹</button><select aria-label="اختيار شهر التحضير" value={monthStart} onChange={e=>setPrepDate(e.target.value)}>{monthChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select><button type="button" onClick={()=>moveAttendanceMonth(1)}>›</button></div></div>
-    {!prepStudents.length?<div className="records-empty">لا يوجد طلاب مسجلون في هذه الحلقة خلال الشهر المحدد.</div>:<>
-     <div className="records-month-wrap" dir="rtl"><table className="records-month-table"><thead><tr><th className="records-month-number" rowSpan="2">م</th><th className="records-month-student" rowSpan="2">اسم الطالب</th>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{d.day}</th>)}</tr><tr>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{WEEKDAYS_SHORT[(new Date(d.iso+"T00:00:00Z").getUTCDay()+1)%7]}</th>)}</tr></thead><tbody>{prepStudents.map((st,i)=><tr key={st.id}><td className="records-month-number">{i+1}</td><td className="records-month-student">{nameOf(st)}</td>{monthGrid.days.map(d=>{const key=markKey(d.iso,st.id),mark=attendanceMarks[key],enrolled=data.enrollments.some(x=>x.student_id===st.id&&x.class_id===prepClass&&x.start_date<=d.iso&&(!x.end_date||x.end_date>=d.iso));return <td key={d.iso} className={d.iso===todayISO()?"is-today":""}>{!enrolled||d.iso>todayISO()?"":<button type="button" disabled={!canWrite} className={"records-month-cell "+(mark==="present"?"is-present":mark==="absent"?"is-absent":"")} onClick={()=>cycleAttendance(d.iso,st.id)}>{mark==="present"?"✓":mark==="absent"?"غ":""}</button>}</td>})}</tr>)}</tbody></table></div>
-     <p className="records-month-hint">الخانات الفارغة لم تُحفظ بعد. عند الحفظ تتحول إلى غ تلقائيًا. اضغط للتبديل بين حاضر وغائب أو مسح التسجيل.</p>
+    {!prepStudents.length?<div className="records-empty">لا يوجد طلاب مرتبطون بهذه الحلقة حتى الآن.</div>:<>
+     <div className="records-month-wrap" dir="rtl"><table className="records-month-table"><thead><tr><th className="records-month-number" rowSpan="2">م</th><th className="records-month-student" rowSpan="2">اسم الطالب</th>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{d.day}</th>)}</tr><tr>{monthGrid.days.map(d=><th key={d.iso} className={d.iso===todayISO()?"is-today":""}>{WEEKDAYS_SHORT[(new Date(d.iso+"T00:00:00Z").getUTCDay()+1)%7]}</th>)}</tr></thead><tbody>{prepStudents.map((st,i)=><tr key={st.id}><td className="records-month-number">{i+1}</td><td className="records-month-student">{nameOf(st)}</td>{monthGrid.days.map(d=>{const key=markKey(d.iso,st.id),mark=attendanceMarks[key];return <td key={d.iso} className={d.iso===todayISO()?"is-today":""}>{d.iso>todayISO()?"-":<button type="button" disabled={!canWrite} className={"records-month-cell "+(mark==="present"?"is-present":mark==="absent"?"is-absent":"")} onClick={()=>cycleAttendance(d.iso,st.id)}>{mark==="present"?"✓":mark==="absent"?"غ":""}</button>}</td>})}</tr>)}</tbody></table></div>
+     <p className="records-month-hint">الخانات الفارغة داخل فترة تسجيل الطالب تتحول إلى غ عند الحفظ. أما الأيام السابقة لتاريخ إضافته للنظام فتظل فارغة حتى تحدد حالتها بنفسك. الأيام المستقبلية تظهر (-) ولا تقبل التحضير.</p>
      <button className="records-submit records-roster-save" type="button" disabled={savingSheet||!canWrite} onClick={saveAttendanceSheet}>{savingSheet?"جارٍ الحفظ...":"حفظ دفتر الشهر"}</button>
     </>}
     <div className="records-prep-export"><div className="records-prep-export-heading"><div><strong>تصدير كشوف التحضير</strong><small>حدد الحلقات المطلوبة لتصدير التحضير فقط.</small></div><button type="button" onClick={()=>setPrepExportClasses(prepExportClasses.length===data.classes.length?[]:data.classes.map(x=>x.id))}>{prepExportClasses.length===data.classes.length?"إلغاء تحديد الجميع":"اختيار جميع الحلقات"}</button></div><div className="records-prep-class-options">{data.classes.map(item=><label key={item.id}><input type="checkbox" checked={prepExportClasses.includes(item.id)} onChange={event=>setPrepExportClasses(current=>event.target.checked?[...current,item.id]:current.filter(value=>value!==item.id))}/><span>{item.name}</span></label>)}</div><div className="records-prep-export-footer"><span>تم تحديد {prepExportClasses.length} من {data.classes.length} حلقات</span><div className="records-export-group"><button className="records-export" type="button" onClick={()=>exportPreparation("excel")}>تصدير التحضير Excel</button><button className="records-export records-export-pdf" type="button" onClick={()=>exportPreparation("pdf")}>تصدير التحضير PDF</button></div></div></div>
