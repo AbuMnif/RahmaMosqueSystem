@@ -33,7 +33,7 @@ export async function GET(request){
   if(!["admin","platform_supervisor"].includes(c.profile.role))return NextResponse.json({error:"ليس لديك صلاحية الوصول."},{status:403});
   const days=Math.min(90,Math.max(1,Number(new URL(request.url).searchParams.get("days"))||30));const since=new Date(Date.now()-days*86400000).toISOString();
   const [s,e,a,recordAudit,studentAudit]=await Promise.all([
-   c.admin.from("monitoring_sessions").select("id,user_id,started_at,last_seen_at,ended_at,user_agent,profiles(full_name,username,role)").gte("started_at",since).order("last_seen_at",{ascending:false}).limit(400),
+   c.admin.from("monitoring_sessions").select("id,user_id,started_at,last_seen_at,ended_at,user_agent,profiles(full_name,username,role)").gte("last_seen_at",since).order("last_seen_at",{ascending:false}).limit(400),
    c.admin.from("monitoring_events").select("id,session_id,user_id,event_type,page_path,created_at,profiles(full_name,username,role)").gte("created_at",since).order("created_at",{ascending:false}).limit(500),
    c.admin.from("monitoring_activity").select("id,actor_id,table_name,action,record_id,created_at,profiles(full_name,username,role)").gte("created_at",since).order("created_at",{ascending:false}).limit(500),
    c.admin.from("record_audit_logs").select("id,record_table,record_id,action,changed_by,created_at,profiles(full_name,username,role)").gte("created_at",since).order("created_at",{ascending:false}).limit(500),
