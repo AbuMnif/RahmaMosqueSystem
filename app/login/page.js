@@ -45,6 +45,7 @@ export default function LoginPage() {
         return;
       }
 
+      if (result.sessionId) sessionStorage.setItem("awn-monitoring-session", result.sessionId);
       router.replace(result.redirect || "/dashboard");
       router.refresh();
     } catch {
