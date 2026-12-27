@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { createSupabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { createSupabaseServer } from "../../../../lib/supabaseServer";
 
@@ -66,10 +67,13 @@ export async function POST(request) {
       );
     }
 
-    return NextResponse.json({
-      success: true,
-      redirect: "/dashboard",
-    });
+    const sessionId = randomUUID();
+    try {
+      await admin.from("monitoring_sessions").insert({ id: sessionId, user_id: profile.id, user_agent: (request.headers.get("user-agent") || "").slice(0, 500) });
+      await admin.from("monitoring_events").insert({ session_id: sessionId, user_id: profile.id, event_type: "login" });
+    } catch (monitoringError) { console.warn("Could not record login monitoring event:", monitoringError); }
+
+    return NextResponse.json({ success: true, redirect: "/dashboard", sessionId });
   } catch (error) {
     console.error("Login error:", error);
 
