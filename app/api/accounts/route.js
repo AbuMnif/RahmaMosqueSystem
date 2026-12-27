@@ -66,6 +66,7 @@ export async function POST(request) {
       if (insertError.code === "23505") return NextResponse.json({ error: "اسم المستخدم مستخدم بالفعل." }, { status: 409 });
       throw insertError;
     }
+    try { await ctx.admin.from("monitoring_activity").insert({ actor_id: ctx.profile.id, table_name: "profiles", action: "insert", record_id: created.user.id }); } catch (auditError) { console.warn("Account creation audit failed:", auditError); }
     return NextResponse.json({ success: true, message: "تم إنشاء الحساب بنجاح." }, { status: 201 });
   } catch (e) {
     console.error("accounts POST", e);
@@ -93,6 +94,9 @@ export async function PATCH(request) {
     if (typeof body.is_active === "boolean") {
       const { error } = await ctx.admin.from("profiles").update({ is_active: body.is_active }).eq("id", id);
       if (error) throw error;
+    }
+    if (typeof body.password === "string" && body.password.length || typeof body.is_active === "boolean") {
+      try { await ctx.admin.from("monitoring_activity").insert({ actor_id: ctx.profile.id, table_name: "profiles", action: "update", record_id: id }); } catch (auditError) { console.warn("Account update audit failed:", auditError); }
     }
     return NextResponse.json({ success: true, message: "تم تحديث الحساب." });
   } catch (e) {
