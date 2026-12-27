@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
-const labels={students:"الطلاب",student_enrollments:"تسجيلات الطلاب",attendance_records:"الحضور",memorization_records:"الحفظ والمراجعة",exams:"الاختبارات",exam_results:"نتائج الاختبارات",teacher_notes:"ملاحظات المعلمين",teacher_attendance:"تحضير المعلمين",activities:"الأنشطة",activity_responses:"موافقات الأنشطة"};
+const labels={profiles:"الحسابات",students:"الطلاب",student_enrollments:"تسجيلات الطلاب",attendance_records:"الحضور",memorization_records:"الحفظ والمراجعة",exams:"الاختبارات",exam_results:"نتائج الاختبارات",teacher_notes:"ملاحظات المعلمين",teacher_attendance:"تحضير المعلمين",activities:"الأنشطة",activity_responses:"موافقات الأنشطة"};
 const actions={insert:"إضافة",update:"تعديل",delete:"حذف"};
 const dt=v=>v?new Date(v).toLocaleString("ar-YE",{dateStyle:"medium",timeStyle:"short"}):"—";
 const who=x=>x?.profiles?.full_name||x?.profiles?.username||"مستخدم غير معروف";
