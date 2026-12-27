@@ -15,7 +15,13 @@ export async function POST(request){
   const c=await context();if(c.response)return c.response;
   const b=await request.json();const sid=String(b.session_id||"");const type=String(b.event_type||"");
   if(!uuid.test(sid)||!["heartbeat","page_view"].includes(type))return NextResponse.json({error:"بيانات النشاط غير صالحة."},{status:400});
-  const {error:se}=await c.admin.from("monitoring_sessions").upsert({id:sid,user_id:c.profile.id,last_seen_at:new Date().toISOString(),user_agent:(request.headers.get("user-agent")||"").slice(0,500)},{onConflict:"id"});
+  const {data:existing,error:lookupError}=await c.admin.from("monitoring_sessions").select("user_id").eq("id",sid).maybeSingle();
+  if(lookupError)throw lookupError;
+  if(existing&&existing.user_id!==c.profile.id)return NextResponse.json({error:"معرّف الجلسة غير صالح."},{status:403});
+  const sessionValues={last_seen_at:new Date().toISOString(),user_agent:(request.headers.get("user-agent")||"").slice(0,500)};
+  const {error:se}=existing
+   ? await c.admin.from("monitoring_sessions").update(sessionValues).eq("id",sid).eq("user_id",c.profile.id)
+   : await c.admin.from("monitoring_sessions").insert({id:sid,user_id:c.profile.id,...sessionValues});
   if(se)throw se;
   if(type==="page_view"){const path=String(b.page_path||"").slice(0,240);if(!path.startsWith("/")||path.startsWith("//"))return NextResponse.json({error:"مسار الصفحة غير صالح."},{status:400});const {error}=await c.admin.from("monitoring_events").insert({session_id:sid,user_id:c.profile.id,event_type:type,page_path:path});if(error)throw error;}
   return NextResponse.json({success:true});
