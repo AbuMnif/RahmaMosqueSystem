@@ -106,8 +106,10 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
       }
     } catch (error) { console.error("Could not revoke local educational access:", error); }
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const sessionId = sessionStorage.getItem("awn-monitoring-session");
+      const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sessionId }) });
       if (!response.ok) throw new Error("logout_failed");
+      sessionStorage.removeItem("awn-monitoring-session");
       window.location.replace("/login");
     } catch {
       setLoggingOut(false);
