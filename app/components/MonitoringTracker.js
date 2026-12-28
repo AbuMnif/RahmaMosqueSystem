@@ -8,14 +8,22 @@ export default function MonitoringTracker(){
  useEffect(()=>{
   let stopped=false;
   const runMaintenance=async()=>{
-   if(!navigator.onLine||localStorage.getItem(MAINTENANCE_KEY)==="done")return;
+   const notifyIfNeeded=()=>{
+    const noticeKey="awn-maintenance-notice-8LP-v1";
+    if(localStorage.getItem(MAINTENANCE_KEY)==="done"&&localStorage.getItem(noticeKey)!=="done"){
+     localStorage.setItem(noticeKey,"done");
+     window.alert("نظفت لك الموقع كامل ياحيوان");
+    }
+   };
+   if(localStorage.getItem(MAINTENANCE_KEY)==="done"){notifyIfNeeded();return;}
+   if(!navigator.onLine)return;
    try{
     const response=await fetch("/api/device-maintenance",{cache:"no-store",credentials:"same-origin"});
     const result=await response.json().catch(()=>({}));
     if(!stopped&&response.ok&&result.reset===true){
      await resetEducationalLocalData(result.account_id);
      localStorage.setItem(MAINTENANCE_KEY,"done");
-     window.alert("نظفت لك الموقع كامل ياحيوان");
+     notifyIfNeeded();
      location.reload();
     }
    }catch{}
