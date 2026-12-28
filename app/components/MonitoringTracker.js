@@ -7,29 +7,20 @@ export default function MonitoringTracker(){
  const pathname=usePathname();
  useEffect(()=>{
   let stopped=false;
-  const runMaintenance=async()=>{
-   const notifyIfNeeded=()=>{
-    const noticeKey="awn-maintenance-notice-8LP-v1";
-    if(localStorage.getItem(MAINTENANCE_KEY)==="done"&&localStorage.getItem(noticeKey)!=="done"){
-     localStorage.setItem(noticeKey,"done");
-     window.alert("نظفت لك الموقع كامل ياحيوان");
-    }
-   };
-   if(localStorage.getItem(MAINTENANCE_KEY)==="done"){notifyIfNeeded();return;}
-   if(!navigator.onLine)return;
+  const NOTICE_KEY="awn-maintenance-notice-only-v2";
+  const sendNotice=async()=>{
+   if(!navigator.onLine||localStorage.getItem(NOTICE_KEY)==="done")return;
    try{
     const response=await fetch("/api/device-maintenance",{cache:"no-store",credentials:"same-origin"});
     const result=await response.json().catch(()=>({}));
-    if(!stopped&&response.ok&&result.reset===true){
-     await resetEducationalLocalData(result.account_id);
-     localStorage.setItem(MAINTENANCE_KEY,"done");
-     notifyIfNeeded();
-     location.reload();
+    if(!stopped&&response.ok&&result.reset===true&&localStorage.getItem(NOTICE_KEY)!=="done"){
+     localStorage.setItem(NOTICE_KEY,"done");
+     window.alert("نظفت لك الموقع كامل ياحيوان");
     }
    }catch{}
   };
-  runMaintenance();
-  const online=()=>runMaintenance();
+  sendNotice();
+  const online=()=>sendNotice();
   window.addEventListener("online",online);
   return()=>{stopped=true;window.removeEventListener("online",online);};
  },[]);
