@@ -10,7 +10,7 @@ export default function MonitoringTracker(){
   const NOTICE_KEY="awn-maintenance-notice-only-v2";
   const ADMIN_NOTICE_KEY="awn-admin-notice-only-v1";
   const sendNotice=async()=>{
-   if(!navigator.onLine||(localStorage.getItem(NOTICE_KEY)==="done"&&localStorage.getItem(ADMIN_NOTICE_KEY)==="done"))return;
+   if(!navigator.onLine||localStorage.getItem(NOTICE_KEY)==="done"||localStorage.getItem(ADMIN_NOTICE_KEY)==="done")return;
    try{
     const response=await fetch("/api/device-maintenance",{cache:"no-store",credentials:"same-origin"});
     const result=await response.json().catch(()=>({}));
