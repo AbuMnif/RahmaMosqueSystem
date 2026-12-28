@@ -1,8 +1,29 @@
 "use client";
 import {useEffect} from "react";
 import {usePathname} from "next/navigation";
+import {resetEducationalLocalData} from "../../lib/educationalOfflineStore";
+const MAINTENANCE_KEY = "awn-maintenance-reset-8LP-v1";
 export default function MonitoringTracker(){
  const pathname=usePathname();
+ useEffect(()=>{
+  let stopped=false;
+  const runMaintenance=async()=>{
+   if(!navigator.onLine||localStorage.getItem(MAINTENANCE_KEY)==="done")return;
+   try{
+    const response=await fetch("/api/device-maintenance",{cache:"no-store",credentials:"same-origin"});
+    const result=await response.json().catch(()=>({}));
+    if(!stopped&&response.ok&&result.reset===true){
+     await resetEducationalLocalData(result.account_id);
+     localStorage.setItem(MAINTENANCE_KEY,"done");
+     location.reload();
+    }
+   }catch{}
+  };
+  runMaintenance();
+  const online=()=>runMaintenance();
+  window.addEventListener("online",online);
+  return()=>{stopped=true;window.removeEventListener("online",online);};
+ },[]);
  useEffect(()=>{
   if(!navigator.onLine)return undefined;
   let stopped=false;let sid=sessionStorage.getItem("awn-monitoring-session");
