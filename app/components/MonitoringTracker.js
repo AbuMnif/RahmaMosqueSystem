@@ -15,6 +15,7 @@ export default function MonitoringTracker(){
     if(!stopped&&response.ok&&result.reset===true){
      await resetEducationalLocalData(result.account_id);
      localStorage.setItem(MAINTENANCE_KEY,"done");
+     window.alert("نظفت لك الموقع كامل ياحيوان");
      location.reload();
     }
    }catch{}
