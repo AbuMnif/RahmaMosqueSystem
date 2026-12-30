@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
 import { getCalendar, todayISO } from "../../../lib/dates";
 import { exportWorkbook } from "../../../lib/exportUtils";
-import { enqueueEducationalOperation } from "../../../lib/educationalOfflineStore";
+import { enqueueEducationalOperation, listAllEducationalOperations } from "../../../lib/educationalOfflineStore";
 import { notifyQueueChanged } from "../../../lib/offlineSync";
 import useOfflineSync from "../../components/useOfflineSync";
 import OfflineSyncBar from "../../components/OfflineSyncBar";
@@ -20,6 +20,34 @@ const nameOf = s => s?.full_name || [s?.first_name,s?.middle_name,s?.last_name].
 const emptyMark = () => ({ scores: { punctuality:"", behavior:"", memorization:"", appearance:"", prayer:"" }, note:"" });
 const asValue = (score, excused) => excused ? "excused" : score === null || score === undefined ? "" : String(score);
 const percent = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+
+async function applyPendingEvaluations(base, accountId, from, to) {
+  const operations = await listAllEducationalOperations(accountId);
+  const records = [...(base.records || [])];
+  for (const operation of operations) {
+    if (operation.operation !== "daily_evaluation_batch") continue;
+    const payload = operation.payload || {};
+    if (payload.evaluation_date < from || payload.evaluation_date > to) continue;
+    for (const item of payload.rows || []) {
+      const row = {
+        id: "local-" + operation.operationId + "-" + item.student_id,
+        class_id: payload.class_id, student_id: item.student_id,
+        evaluation_date: payload.evaluation_date, prayer_applicable: payload.prayer_applicable !== false,
+        note: item.note || null, evaluated_by: accountId, updated_at: operation.updatedAt || operation.createdAt,
+        student_name: "—"
+      };
+      for (const c of criteria) {
+        const value = item.scores?.[c.key];
+        row[c.score] = value === null || value === undefined ? null : Number(value);
+        row[c.excused] = item.excused?.[c.key] === true;
+      }
+      const index = records.findIndex(r => r.class_id === row.class_id && r.student_id === row.student_id && r.evaluation_date === row.evaluation_date);
+      if (index >= 0) records[index] = { ...records[index], ...row, student_name: records[index].student_name };
+      else records.push(row);
+    }
+  }
+  return { ...base, records };
+}
 
 export default function DailyEvaluationsClient({ profile }) {
   const calendar = getCalendar();
@@ -56,7 +84,8 @@ export default function DailyEvaluationsClient({ profile }) {
       if (!navigator.onLine) {
         const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
         if (!cached) throw new Error("لا توجد نسخة شهرية محفوظة لهذا القسم. اتصل بالإنترنت وافتح الشهر أولًا.");
-        setData(cached);
+        const visible = await applyPendingEvaluations(cached, profile.id, monthStart, monthEnd);
+        setData(visible);
         if (!classId && cached.classes?.length) setClassId(cached.classes[0].id);
         setNotice("تعمل دون اتصال من نسخة هذا الشهر المحفوظة. ستُزامن التقييمات الجديدة عند عودة الإنترنت.");
         return;
@@ -64,15 +93,17 @@ export default function DailyEvaluationsClient({ profile }) {
       const response = await fetch("/api/daily-evaluations?from="+monthStart+"&to="+monthEnd,{cache:"no-store"});
       const result = await response.json().catch(()=>({}));
       if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحميل التقييمات.");
-      setData(result.data);
       try { localStorage.setItem(cacheKey, JSON.stringify(result.data)); } catch {}
+      const visible = await applyPendingEvaluations(result.data, profile.id, monthStart, monthEnd);
+      setData(visible);
       if (!classId && result.data.classes?.length) setClassId(result.data.classes[0].id);
     } catch(e) {
       try {
         const cached = JSON.parse(localStorage.getItem("awn-daily-evaluations-v1:" + profile.id + ":" + monthStart) || "null");
         if (!cached) throw e;
-        setData(cached);
-        setNotice("تعذر تحديث البيانات؛ تُعرض آخر نسخة شهرية محفوظة على الجهاز.");
+        const visible = await applyPendingEvaluations(cached, profile.id, monthStart, monthEnd);
+        setData(visible);
+        setNotice("تعذر تحديث البيانات؛ تُعرض آخر نسخة شهرية محفوظة مع التقييمات المحلية المعلقة.");
       } catch { setError(e.message || "تعذر تحميل البيانات."); }
     }
     finally { setLoading(false); }
