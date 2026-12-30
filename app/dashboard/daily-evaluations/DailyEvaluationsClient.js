@@ -1,12 +1,10 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import AppHeader from "../../components/AppHeader";
+import DateField from "../../components/ui/DateField";
 import { getCalendar, todayISO } from "../../../lib/dates";
 import { exportWorkbook } from "../../../lib/exportUtils";
-import { enqueueEducationalOperation, listAllEducationalOperations } from "../../../lib/educationalOfflineStore";
+import { enqueueEducationalOperation, listAllEducationalOperations, readEducationalDraft, writeEducationalDraft } from "../../../lib/educationalOfflineStore";
 import { notifyQueueChanged } from "../../../lib/offlineSync";
-import useOfflineSync from "../../components/useOfflineSync";
-import OfflineSyncBar from "../../components/OfflineSyncBar";
 
 const today = todayISO();
 const criteria = [
@@ -52,7 +50,7 @@ async function applyPendingEvaluations(base, accountId, from, to) {
   return { ...base, records };
 }
 
-export default function DailyEvaluationsClient({ profile }) {
+export default function DailyEvaluationsClient({ profile, initialData, onRefresh }) {
   const calendar = getCalendar();
   const [date, setDate] = useState(today);
   const [data, setData] = useState({ classes:[], students:[], enrollments:[], records:[], readOnly:false });
@@ -60,7 +58,7 @@ export default function DailyEvaluationsClient({ profile }) {
   const [drafts, setDrafts] = useState({});
   const [prayerApplicable, setPrayerApplicable] = useState(true);
   const [tab, setTab] = useState("daily");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -83,36 +81,28 @@ export default function DailyEvaluationsClient({ profile }) {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const cacheKey = "awn-daily-evaluations-v1:" + profile.id + ":" + monthStart;
-      if (!navigator.onLine) {
-        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-        if (!cached) throw new Error("لا توجد نسخة شهرية محفوظة لهذا القسم. اتصل بالإنترنت وافتح الشهر أولًا.");
-        const visible = await applyPendingEvaluations(cached, profile.id, monthStart, monthEnd);
-        setData(visible);
-        setClassId(current => current || cached.classes?.[0]?.id || "");
-        setNotice("تعمل دون اتصال من نسخة هذا الشهر المحفوظة. ستُزامن التقييمات الجديدة عند عودة الإنترنت.");
-        return;
-      }
-      const response = await fetch("/api/daily-evaluations?from="+monthStart+"&to="+monthEnd,{cache:"no-store"});
-      const result = await response.json().catch(()=>({}));
-      if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحميل التقييمات.");
-      try { localStorage.setItem(cacheKey, JSON.stringify(result.data)); } catch {}
-      const visible = await applyPendingEvaluations(result.data, profile.id, monthStart, monthEnd);
+      const base = {
+        classes: initialData?.classes || [],
+        students: initialData?.students || [],
+        enrollments: initialData?.enrollments || [],
+        records: initialData?.dailyEvaluations || [],
+        readOnly: Boolean(initialData?.readOnly) || profile.role === "platform_supervisor"
+      };
+      const visible = await applyPendingEvaluations(base, profile.id, monthStart, monthEnd);
       setData(visible);
-      setClassId(current => current || result.data.classes?.[0]?.id || "");
+      setClassId(current => current && visible.classes.some(x => x.id === current) ? current : visible.classes?.[0]?.id || "");
+      setNotice(typeof navigator !== "undefined" && !navigator.onLine
+        ? "تعمل دون اتصال من النسخة الموثّقة للسجلات التعليمية. ستُزامن التقييمات المحلية عند عودة الإنترنت."
+        : "");
     } catch(e) {
-      try {
-        const cached = JSON.parse(localStorage.getItem("awn-daily-evaluations-v1:" + profile.id + ":" + monthStart) || "null");
-        if (!cached) throw e;
-        const visible = await applyPendingEvaluations(cached, profile.id, monthStart, monthEnd);
-        setData(visible);
-        setNotice("تعذر تحديث البيانات؛ تُعرض آخر نسخة شهرية محفوظة مع التقييمات المحلية المعلقة.");
-      } catch { setError(e.message || "تعذر تحميل البيانات."); }
-    }
-    finally { setLoading(false); }
-  },[monthStart,monthEnd,profile.id]);
+      setError(e.message || "تعذر تجهيز بيانات التقييم.");
+    } finally { setLoading(false); }
+  },[initialData,monthStart,monthEnd,profile.id,profile.role]);
   useEffect(()=>{load()},[load]);
-  const syncStatus = useOfflineSync(profile.id, { onSynced: () => load() });
+
+  const draftKey = classId ? "daily-evaluation|" + classId + "|" + date : "";
+  const [draftLoadedKey, setDraftLoadedKey] = useState("");
+
 
   const classInfo = data.classes.find(x=>x.id===classId);
   const studentsById = useMemo(()=>new Map(data.students.map(s=>[s.id,s])),[data.students]);
@@ -125,7 +115,9 @@ export default function DailyEvaluationsClient({ profile }) {
   const dailyMap = useMemo(()=>new Map(dailyRecords.map(r=>[r.student_id,r])),[dailyRecords]);
 
   useEffect(()=>{
-    if(!classId) return;
+    let active=true;
+    setDraftLoadedKey("");
+    if(!classId){setDrafts({});return ()=>{active=false};}
     const existing = dailyRecords[0];
     setPrayerApplicable(existing ? existing.prayer_applicable : true);
     const next={};
@@ -136,8 +128,23 @@ export default function DailyEvaluationsClient({ profile }) {
       for(const c of criteria) scores[c.key]=asValue(r[c.score],r[c.excused]);
       next[student.id]={scores,note:notes};
     }
-    setDrafts(next);
-  },[classId,date,data.records,roster,dailyMap]);
+    readEducationalDraft(profile.id,draftKey).then(saved=>{
+      if(!active)return;
+      setDrafts({...next,...(saved?.cells||{})});
+      setDraftLoadedKey(draftKey);
+    }).catch(()=>{
+      if(!active)return;
+      setDrafts(next);
+      setDraftLoadedKey(draftKey);
+    });
+    return ()=>{active=false};
+  },[classId,date,data.records,roster,dailyMap,profile.id,draftKey]);
+
+  useEffect(()=>{
+    if(!draftKey||draftLoadedKey!==draftKey||data.readOnly)return;
+    const timer=setTimeout(()=>writeEducationalDraft(profile.id,draftKey,{cells:drafts}).catch(()=>{}),350);
+    return ()=>clearTimeout(timer);
+  },[drafts,draftKey,draftLoadedKey,profile.id,data.readOnly]);
 
   const filteredRoster = useMemo(()=>{
     const q=search.trim();
@@ -179,15 +186,18 @@ export default function DailyEvaluationsClient({ profile }) {
       const payload={class_id:classId,evaluation_date:date,prayer_applicable:prayerApplicable,rows};
       if(!navigator.onLine){
         await enqueueEducationalOperation({accountId:profile.id,operationId:crypto.randomUUID(),operation:"daily_evaluation_batch",payload});
+        await writeEducationalDraft(profile.id,draftKey,{cells:{}});
         setNotice("تم حفظ تقييمات الحلقة على هذا الجهاز. ستُزامن تلقائيًا عند عودة الإنترنت.");
         await notifyQueueChanged(profile.id);
+        await load();
         return;
       }
       const response=await fetch("/api/daily-evaluations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.success)throw new Error(result.error||"تعذر حفظ التقييم.");
+      await writeEducationalDraft(profile.id,draftKey,{cells:{}});
       setNotice("تم حفظ تقييم "+result.saved+" طالبًا في "+classInfo?.name+" بتاريخ "+date+".");
-      await load();
+      await onRefresh?.();
     }catch(e){setError(e.message||"تعذر الحفظ.");}
     finally{setSaving(false);}
   };
@@ -248,15 +258,13 @@ export default function DailyEvaluationsClient({ profile }) {
     ]});
   };
 
-  return <main className="daily-evaluations-page" dir="rtl">
-    <AppHeader profile={profile}/>
-    <OfflineSyncBar status={syncStatus}/>
+  return <section className="daily-evaluations-page daily-evaluations-embedded" dir="rtl">
     <header className="de-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>التقييم التربوي اليومي</h1><p>تقييم متوازن للانضباط والسلوك والتسميع والمظهر والصلاة جماعة.</p></div><span className="de-pill">2 / 1 / 0</span></header>
     {error&&<div className="de-alert de-error" role="alert">{error}</div>}
     {notice&&<div className="de-alert" role="status">{notice}</div>}
     <section className="de-filters">
       <label>الحلقة<select value={classId} onChange={e=>setClassId(e.target.value)} disabled={loading||!data.classes.length}>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-      <label>{tab==="daily"?"تاريخ التقييم":"الشهر الهجري"}{tab==="daily"?<input type="date" value={date} max={today} onChange={e=>setDate(e.target.value)}/>:<select value={monthStart} onChange={e=>setDate(e.target.value)}>{monthChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>}</label>
+      <label>{tab==="daily"?"تاريخ التقييم":"الشهر الهجري"}{tab==="daily"?<DateField value={date} max={today} onChange={e=>setDate(e.target.value)}/>:<select value={monthStart} onChange={e=>setDate(e.target.value)}>{monthChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>}</label>
       <div className="de-class-note">{classInfo?.name||"اختر الحلقة"} · {tab==="daily"?roster.length+" طالب":"كشف "+monthLabel}</div>
     </section>
     <nav className="de-tabs" aria-label="أقسام التقييم">
@@ -289,5 +297,5 @@ export default function DailyEvaluationsClient({ profile }) {
       <div className="de-star-list">{ranked.length?ranked.map((r,i)=><article key={r.student_id}><b className="de-rank">{r.rank}</b><div><strong>{r.name}</strong><small>اكتمال التقييم {r.coverage}% · {r.records} يومًا</small></div><b className="de-grade">{r.grade}%</b></article>):<p className="de-empty">لا يوجد ترتيب مؤهل بعد. يلزم تسجيل تقييمات كافية لاكتمال 80% على الأقل.</p>}</div>
       <p className="de-footnote">لا يدخل الطالب في الترتيب حتى يبلغ اكتمال تقييمه 80% من الفرص المنطبقة. لا يُحتسب العذر أو اليوم غير المنطبق كنقطة صفر.</p>
     </section>}
-  </main>;
+  </section>;
 }
