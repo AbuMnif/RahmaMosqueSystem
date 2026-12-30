@@ -136,11 +136,15 @@ export async function POST(request) {
       .eq("class_id", classId).lte("start_date", date).or(`end_date.is.null,end_date.gte.${date}`);
     if (enrollResult.error) throw enrollResult.error;
     const enrolled = new Set((enrollResult.data || []).map(x => x.student_id));
+    const submittedIds = [...new Set(inputRows.map(item => String(item.student_id || "")).filter(Boolean))];
+    const activeStudents = submittedIds.length ? await admin.from("students").select("id").in("id", submittedIds).eq("is_active", true) : { data: [], error: null };
+    if (activeStudents.error) throw activeStudents.error;
+    const activeIds = new Set((activeStudents.data || []).map(x => x.id));
     const seen = new Set();
     const rows = [];
     for (const item of inputRows) {
       const studentId = String(item.student_id || "");
-      if (!studentId || seen.has(studentId) || !enrolled.has(studentId))
+      if (!studentId || seen.has(studentId) || !enrolled.has(studentId) || !activeIds.has(studentId))
         return NextResponse.json({ error: "توجد بيانات طالب مكررة أو طالب غير مسجل في الحلقة بتاريخ التقييم." }, { status: 400 });
       seen.add(studentId);
       const scores = item.scores || {};
