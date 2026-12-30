@@ -200,7 +200,7 @@ export default function DailyEvaluationsClient({ profile }) {
   const monthlyRows = useMemo(()=>monthStudents.map(student=>{
     const enrollment=data.enrollments.filter(e=>e.class_id===classId&&e.student_id===student.id&&e.start_date<=monthEnd&&(!e.end_date||e.end_date>=monthStart));
     const relevantDates=monthDates.filter(d=>enrollment.some(e=>e.start_date<=d&&(!e.end_date||e.end_date>=d)));
-    const records=monthRecords.filter(r=>r.student_id===student.id);
+    const records=monthRecords.filter(r=>r.student_id===student.id&&relevantDates.includes(r.evaluation_date));
     const byDate=new Map(records.map(r=>[r.evaluation_date,r]));
     let expected=0,covered=0,earned=0,scored=0;
     const stats={punctuality:{earned:0,count:0},behavior:{earned:0,count:0},memorization:{earned:0,count:0},appearance:{earned:0,count:0},prayer:{earned:0,count:0}};
