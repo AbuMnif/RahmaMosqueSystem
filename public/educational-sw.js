@@ -2,9 +2,10 @@ const CACHE_NAME = "awn-educational-shell-v6";
 const DASHBOARD_PATH = "/dashboard";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
+const DAILY_EVALUATIONS_PATH = "/dashboard/daily-evaluations";
 const LOGIN_PATH = "/login";
 const MOSQUE_LOGO_PATH = "/images/mosque-logo.jpg";
-const BASE_SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH];
+const BASE_SHELL_PATHS = [DASHBOARD_PATH, EDUCATIONAL_PATH, DAILY_EVALUATIONS_PATH];
 const ALL_SHELL_PATHS = [...BASE_SHELL_PATHS, TEACHER_ATTENDANCE_PATH];
 
 self.addEventListener("install", event => {
