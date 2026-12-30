@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import EvaluationEntry from "./EvaluationEntry";
 import DateField from "../../components/ui/DateField";
 import { getCalendar, todayISO } from "../../../lib/dates";
 import { exportWorkbook } from "../../../lib/exportUtils";
@@ -102,6 +103,7 @@ export default function DailyEvaluationsClient({ profile, initialData, onRefresh
 
   const draftKey = classId ? "daily-evaluation|" + classId + "|" + date : "";
   const [draftLoadedKey, setDraftLoadedKey] = useState("");
+  const [undo, setUndo] = useState(null);
 
 
   const classInfo = data.classes.find(x=>x.id===classId);
@@ -151,10 +153,24 @@ export default function DailyEvaluationsClient({ profile, initialData, onRefresh
     return q ? roster.filter(s=>nameOf(s).includes(q)) : roster;
   },[roster,search]);
 
+  const fillEmpty=()=>{
+    setUndo({key:draftKey,drafts});
+    setDrafts(prev=>{
+      const next={...prev};
+      roster.forEach(s=>{
+        const mark=next[s.id]||emptyMark(),scores={...mark.scores};
+        criteria.forEach(c=>{if((c.key!=="prayer"||prayerApplicable)&&(scores[c.key]??"")==="")scores[c.key]="2";});
+        next[s.id]={...mark,scores};
+      });
+      return next;
+    });
+  };
   const updateMark=(studentId,key,value)=>{
+    setUndo(null);
     setDrafts(prev=>({...prev,[studentId]:{...(prev[studentId]||emptyMark()),scores:{...(prev[studentId]?.scores||emptyMark().scores),[key]:value}}}));
   };
   const setAllExcellent=key=>{
+    setUndo({key:draftKey,drafts});
     setDrafts(prev=>{
       const next={...prev};
       roster.forEach(s=>{next[s.id]={...(next[s.id]||emptyMark()),scores:{...(next[s.id]?.scores||emptyMark().scores),[key]:key==="prayer"&&!prayerApplicable?"":"2"}}});
@@ -162,6 +178,7 @@ export default function DailyEvaluationsClient({ profile, initialData, onRefresh
     });
   };
   const setAllExcused=key=>{
+    setUndo({key:draftKey,drafts});
     setDrafts(prev=>{
       const next={...prev};
       roster.forEach(s=>{next[s.id]={...(next[s.id]||emptyMark()),scores:{...(next[s.id]?.scores||emptyMark().scores),[key]:key==="prayer"&&!prayerApplicable?"":"excused"}}});
@@ -278,7 +295,7 @@ export default function DailyEvaluationsClient({ profile, initialData, onRefresh
       <div className="de-legend"><span><b>2</b> ممتاز</span><span><b>1</b> مقبول</span><span><b>0</b> لم يحقق</span><span><b>ع</b> معذور</span><span><b>—</b> لم يُقيّم</span></div>
       <div className="de-toolbar"><input className="de-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن طالب..."/></div>
       <div className="de-bulk-tools"><b>تطبيق جماعي:</b>{criteria.map(c=><div key={c.key}><span>{c.label}</span><button disabled={c.key==="prayer"&&!prayerApplicable||!roster.length||data.readOnly||draftLoadedKey!==draftKey} onClick={()=>setAllExcellent(c.key)}>ممتاز للجميع</button><button disabled={c.key==="prayer"&&!prayerApplicable||!roster.length||data.readOnly||draftLoadedKey!==draftKey} onClick={()=>setAllExcused(c.key)}>عذر للجميع</button></div>)}</div>
-      {loading?<p className="de-empty">جارٍ تحميل البيانات...</p>:!classId?<p className="de-empty">لا توجد حلقات متاحة لهذا الحساب.</p>:!roster.length?<p className="de-empty">لا يوجد طلاب مسجلون في هذه الحلقة في هذا التاريخ.</p>:<div className="de-table-wrap"><table className="de-daily-table"><thead><tr><th>م</th><th>اسم الطالب</th>{criteria.map(c=><th key={c.key}>{c.label}</th>)}</tr></thead><tbody>{filteredRoster.map((s,i)=><tr key={s.id}><td>{i+1}</td><th>{nameOf(s)}</th>{criteria.map(c=><td key={c.key}><select aria-label={nameOf(s)+" - "+c.label} value={drafts[s.id]?.scores?.[c.key]??""} disabled={data.readOnly||draftLoadedKey!==draftKey||c.key==="prayer"&&!prayerApplicable||date>today} onChange={e=>updateMark(s.id,c.key,e.target.value)}><option value="">—</option><option value="2">2 · ممتاز</option><option value="1">1 · مقبول</option><option value="0">0 · لم يحقق</option><option value="excused">معذور</option></select></td>)}</tr>)}</tbody></table></div>}
+      {loading?<p className="de-empty">جارٍ تحميل البيانات...</p>:!classId?<p className="de-empty">لا توجد حلقات متاحة لهذا الحساب.</p>:!roster.length?<p className="de-empty">لا يوجد طلاب مسجلون في هذه الحلقة في هذا التاريخ.</p>:<EvaluationEntry key={draftKey} criteria={criteria} students={filteredRoster} roster={roster} nameOf={nameOf} drafts={drafts} disabled={data.readOnly||draftLoadedKey!==draftKey||date>today} prayerApplicable={prayerApplicable} onMark={updateMark} onFillEmpty={fillEmpty} canUndo={undo?.key===draftKey} onUndo={()=>{setDrafts(undo.drafts);setUndo(null);}} />}
       <div className="de-save-row"><span>المقيّم: {profile.full_name} · {date}</span><button onClick={save} disabled={saving||loading||data.readOnly||draftLoadedKey!==draftKey||!roster.length||date>today}>{saving?"جارٍ الحفظ...":"حفظ تقييم الحلقة"}</button></div>
       {data.readOnly&&<p className="de-readonly">هذا الحساب للعرض فقط ولا يمكنه تعديل التقييمات.</p>}
     </section>}
