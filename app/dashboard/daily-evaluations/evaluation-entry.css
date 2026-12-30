@@ -17,3 +17,9 @@
 .ee-empty{display:flex;align-items:center;flex-direction:column;gap:7px;padding:35px 12px;border:1px dashed #d9e6dc;border-radius:18px;background:#f8fbf8;text-align:center}.ee-empty>span{display:grid;place-items:center;width:46px;height:46px;border-radius:15px;background:#e8f5eb;color:#176044;font-size:22px}.ee-empty strong{color:#315441;font-size:14px}.ee-empty small{color:#89978e;font-size:11px}
 @media(max-width:600px){.ee-overview{grid-template-columns:auto 1fr;gap:10px;padding:13px}.ee-progress-track{grid-column:1/-1;grid-row:2}.ee-overview-actions{grid-column:1/-1}.ee-overview-actions button{flex:1}.ee-criteria-grid{grid-template-columns:1fr;gap:8px;padding:11px}.ee-criterion{padding:11px}.ee-option{min-height:54px}.ee-student-heading{padding:14px}.ee-student-name strong{font-size:14px}.ee-shortcuts{line-height:2}.ee-index{display:none}}
 @media(prefers-reduced-motion:reduce){.ee,.ee-student-card,.ee-criterion{animation:none!important}.ee button,.ee-progress-track span,.ee-mini-track span{transition:none!important}}
+
+.ee-criterion-number{display:none}
+.ee-criterion-icon{display:grid;place-items:center;flex:0 0 29px;width:29px;height:29px;border-radius:9px;background:#f0f5f1;color:#47765a}
+.ee-criterion-icon svg{width:17px;height:17px}
+.ee-option-symbol{display:grid;place-items:center;width:25px;height:25px}
+.ee-option-symbol svg{width:20px;height:20px}
