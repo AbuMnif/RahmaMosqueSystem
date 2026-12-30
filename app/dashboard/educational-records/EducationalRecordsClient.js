@@ -121,21 +121,21 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
    const verifiedAt=new Date().toISOString();
    await saveEducationalSnapshot(profile.id,fresh,{role:profile.role,lastVerifiedAt:verifiedAt});
    const prior=await readEducationalOfflineMeta(profile.id);
-   const shellFresh=prior?.shellReadyAt&&prior.role===profile.role&&Date.now()-Date.parse(prior.shellReadyAt)<30*60*1000;
+   const shellFresh=prior?.shellReadyAt&&prior.shellVersion==="v8"&&prior.role===profile.role&&Date.now()-Date.parse(prior.shellReadyAt)<30*60*1000;
    if(shellFresh){
     await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt});
    }else try{
     await warmEducationalShell();
-    await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt,shellReadyAt:new Date().toISOString()});
+    await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt,shellReadyAt:new Date().toISOString(),shellVersion:"v8"});
    }catch(preparationError){
-    await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt,shellReadyAt:null});
+    await saveEducationalOfflineMeta(profile.id,{role:profile.role,lastVerifiedAt:verifiedAt,shellReadyAt:null,shellVersion:null});
     setNotice(preparationError.message||"حُفظت البيانات، لكن تجهيز الصفحة دون إنترنت لم يكتمل.");
    }
   }catch(error){
    try{
     const meta=await readEducationalOfflineMeta(profile.id);
     const verified=meta?.lastVerifiedAt?new Date(meta.lastVerifiedAt).getTime():0;
-    const shellReady=Boolean(meta?.shellReadyAt);
+    const shellReady=Boolean(meta?.shellReadyAt)&&meta.shellVersion==="v8";
     const valid=verified>0&&Date.now()>=verified&&Date.now()-verified<=48*60*60*1000&&meta.role===profile.role&&shellReady;
     if(!valid)throw new Error("انتهت صلاحية العمل دون اتصال أو لم يسبق التحقق من هذا الحساب على هذا الجهاز. اتصل بالإنترنت لتسجيل الدخول والتحقق.");
     const cached=await readEducationalSnapshot(profile.id);
