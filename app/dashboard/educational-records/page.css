@@ -193,3 +193,23 @@
   .records-month-table .records-month-number{width:34px;min-width:34px}
   .records-month-table .records-month-student{right:34px}
 }
+
+
+/* ولي الأمر: بطاقة نقاط الأبناء للشهر الهجري الحالي */
+.guardian-evaluation-page{min-height:100vh;background:radial-gradient(ellipse at 85% 0%,rgba(217,168,61,.12),transparent 34%),var(--page-bg,#f6f7f8)}
+.guardian-evaluation-heading{max-width:1100px;margin:34px auto 24px;padding:28px 24px;border-radius:26px;background:linear-gradient(130deg,#102c28,#1d5144);color:#fff;position:relative;overflow:hidden}
+.guardian-evaluation-heading small{color:#e5c979;font-weight:700}.guardian-evaluation-heading h1{font-size:clamp(25px,4vw,36px);margin:10px 0}.guardian-evaluation-heading p{color:#d9e7e1;margin:0}.guardian-month-chip{display:inline-flex;margin-top:18px;padding:7px 14px;border:1px solid #ffffff45;border-radius:999px;color:#f6e6b2;background:#ffffff12}
+.guardian-evaluation-grid{max-width:1100px;margin:0 auto;padding:0 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:20px}
+.guardian-child-card{position:relative;overflow:hidden;padding:24px;border:1px solid #e5e8e5;border-radius:24px;background:#fff;box-shadow:0 12px 34px #18372a0d;animation:guardian-card-in .55s cubic-bezier(.2,.8,.2,1) both}
+.guardian-child-winner{border-color:#e6c66b;background:linear-gradient(155deg,#fffdf5,#fff 58%)}
+.guardian-child-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.guardian-child-card-head small{color:#738078}.guardian-child-card-head h2{font-size:22px;margin:5px 0 0;color:#193b31}
+.guardian-award-art{width:100px;height:92px;margin:0 auto 10px;animation:guardian-cup-float 3s ease-in-out infinite}.guardian-award-art svg{width:100%;height:100%}
+.guardian-winner-star{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#fff1bd}.guardian-winner-star svg{width:21px;fill:#d4a32f}
+.guardian-points{display:flex;align-items:baseline;gap:8px;margin:24px 0 12px;color:#183e32}.guardian-points strong{font-size:48px;line-height:1;font-variant-numeric:tabular-nums}.guardian-points span{color:#7a887f;font-size:14px}
+.guardian-progress{height:9px;border-radius:99px;background:#edf1ed;overflow:hidden}.guardian-progress span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#8ab79b,#28785b);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.guardian-coverage{display:block;margin-top:8px;color:#758078}
+.guardian-congratulation{display:grid;gap:6px;margin-top:20px;padding:15px;border-radius:16px;background:#fff2c9;color:#77551b;animation:guardian-card-in .6s .1s both}.guardian-congratulation strong{font-size:17px}.guardian-congratulation span{font-size:14px;line-height:1.7}
+.guardian-encouragement,.guardian-no-score{margin:20px 0 0;padding:14px;border-radius:15px;background:#f2f6f3;color:#5c6e63;line-height:1.8}.guardian-evaluation-note{max-width:1100px;margin:22px auto;padding:0 18px 30px;color:#7b8780;font-size:13px}
+@keyframes guardian-card-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes guardian-cup-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(max-width:600px){.guardian-evaluation-heading{margin:18px 14px;padding:23px 19px;border-radius:21px}.guardian-evaluation-grid{padding:0 14px;gap:14px}.guardian-child-card{padding:20px}}
