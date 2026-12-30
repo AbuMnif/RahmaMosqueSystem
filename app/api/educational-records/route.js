@@ -79,13 +79,14 @@ export async function GET(request) {
     const cr = { data: scope.classIds ? classRows.filter(x => scope.classIds.includes(x.id)) : classRows };
     const sr = { data: scope.studentIds ? studentRows.filter(x => scope.studentIds.includes(x.id)) : studentRows };
     const classIds = cr.data.map(x => x.id), studentIds = sr.data.map(x => x.id);
-    const [a,m,e,n,en,as] = await Promise.all([
+    const [a,m,e,n,en,as,dailyEvaluations] = await Promise.all([
       fetchAllRows(chunk => admin.from("attendance_records").select("*").in("student_id", chunk).order("attendance_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"attendance_date" }),
       fetchAllRows(chunk => admin.from("memorization_records").select("*").in("student_id", chunk).order("record_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"record_date" }),
       fetchAllRows(chunk => admin.from("exams").select("*").in("class_id", chunk).order("exam_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"exam_date" }),
       fetchAllRows(chunk => admin.from("teacher_notes").select("*").in("student_id", chunk).order("note_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"note_date" }),
       fetchAllRows(chunk => admin.from("student_enrollments").select("*").in("student_id", chunk).order("id"), safeIds(studentIds)),
       fetchAllRows(chunk => admin.from("class_teachers").select("class_id,teacher_id,teaching_days").in("class_id", chunk).order("id"), safeIds(classIds)),
+      fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }),
     ]);
     const examIds = e.map(x => x.id);
     const rr = await fetchAllRows(chunk => admin.from("exam_results").select("*").in("exam_id", chunk).order("id"), safeIds(examIds));
@@ -100,7 +101,7 @@ export async function GET(request) {
       const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
       changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
     }
-    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
+    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], dailyEvaluations:(dailyEvaluations||[]).map(x=>({...x,student_name:sr.data?.find(student=>student.id===x.student_id)?[sr.data.find(student=>student.id===x.student_id).first_name,sr.data.find(student=>student.id===x.student_id).middle_name,sr.data.find(student=>student.id===x.student_id).last_name].filter(Boolean).join(" "):"—"})), auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
   } catch (e) { console.error("Educational records GET", e); return NextResponse.json({ error:"تعذر تحميل بيانات السجل التعليمي." }, { status:500 }); }
 }
 export async function POST(request) {
