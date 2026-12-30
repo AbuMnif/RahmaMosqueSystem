@@ -80,7 +80,7 @@ export async function GET(request) {
     const cr = { data: scope.classIds ? classRows.filter(x => scope.classIds.includes(x.id)) : classRows };
     const sr = { data: scope.studentIds ? studentRows.filter(x => scope.studentIds.includes(x.id)) : studentRows };
     const classIds = cr.data.map(x => x.id), studentIds = sr.data.map(x => x.id);
-    const studentNameById = new Map(sr.data.map(student => [student.id, [student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")]));
+    const studentNameById = new Map(studentRows.map(student => [student.id, [student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")]));
     const currentCalendar=getCalendar();
     const currentHijri=currentCalendar.fromISO(todayISO());
     const currentMonthDays=currentHijri?currentCalendar.grid(currentHijri.year,currentHijri.month).days:[];
@@ -164,7 +164,7 @@ export async function GET(request) {
       const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
       changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
     }
-    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], dailyEvaluations:profile.role==="guardian"?[]:(dailyEvaluations||[]).map(x=>({...x,student_name:studentNameById.get(x.student_id)||"—"})), guardianEvaluationCards, guardianEvaluationMonth:profile.role==="guardian"?currentMonthLabel:null, auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
+    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], dailyEvaluations:profile.role==="guardian"?[]:(dailyEvaluations||[]).map(x=>({...x,student_name:studentNameById.get(x.student_id)||"—"})), guardianEvaluationCards, guardianEvaluationMonth:profile.role==="guardian"?currentMonthLabel:null, guardianEvaluationMonthStart:profile.role==="guardian"?currentMonthStart:null, auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
   } catch (e) { console.error("Educational records GET", e); return NextResponse.json({ error:"تعذر تحميل بيانات السجل التعليمي." }, { status:500 }); }
 }
 export async function POST(request) {
