@@ -26,7 +26,7 @@ const surahName=n=>surahNames[Number(n)-1]||"—";
 const attendanceLabels={present:"حاضر",absent:"غائب",late:"متأخر",excused:"مستأذن"};
 const memorizationLabels={new_memorization:"حفظ جديد",revision:"مراجعة"};
 const ratingLabels={excellent:"متقن",very_good:"جيد جدًا",good:"جيد",acceptable:"مقبول",needs_improvement:"يحتاج إلى تحسين"};
-const empty={classes:[],students:[],attendance:[],memorization:[],exams:[],notes:[],enrollments:[],assignments:[],examResults:[],auditLogs:[]};
+const empty={classes:[],students:[],attendance:[],memorization:[],exams:[],notes:[],enrollments:[],assignments:[],examResults:[],dailyEvaluations:[],auditLogs:[]};
 
 async function warmEducationalShell(){
  if(!("serviceWorker" in navigator))throw new Error("هذا المتصفح لا يدعم تجهيز الصفحة للعمل دون إنترنت.");
