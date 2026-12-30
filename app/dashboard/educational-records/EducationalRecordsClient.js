@@ -391,20 +391,24 @@ export default function EducationalRecordsClient({profile,previewReadOnly=false}
  }).sort((a,b)=>b.count-a.count||b.average-a.average).slice(0,5),[scopedStudents,memorization,resultsFiltered]);
  const formActivityDate=modal==="attendance"?form.attendance_date:modal==="memorization"?form.record_date:modal==="note"?form.note_date:modal==="exam_result"?(data.exams.find(x=>x.id===form.exam_id)?.exam_date||today()):today();
  const formClassId=modal==="exam_result"?(data.exams.find(x=>x.id===form.exam_id)?.class_id||""):form.class_id;
+ const guardianHijri=getCalendar().fromISO(todayISO());
+ const guardianMonthDays=guardianHijri?getCalendar().grid(guardianHijri.year,guardianHijri.month).days:[];
+ const guardianCurrentMonthStart=guardianMonthDays[0]?.iso||todayISO();
+ const guardianCards=data.guardianEvaluationMonthStart===guardianCurrentMonthStart?(data.guardianEvaluationCards||[]):[];
  const studentOptions=useMemo(()=>data.students.filter(student=>data.enrollments.some(enrollment=>enrollment.student_id===student.id&&enrollment.class_id===formClassId&&enrollment.start_date<=formActivityDate&&(!enrollment.end_date||enrollment.end_date>=formActivityDate))),[data.students,data.enrollments,formClassId,formActivityDate]);
  if(profile.role==="guardian") return <main className="records-page guardian-evaluation-page" dir="rtl">
   <AppHeader profile={profile}/>
   <section className="guardian-evaluation-heading"><small>منظومة عَون · متابعة الأبناء</small><h1>إنجاز أبنائك هذا الشهر</h1><p>تظهر هنا نقاط أبنائك في التقييم التربوي للشهر الهجري الحالي فقط.</p><span className="guardian-month-chip">{data.guardianEvaluationMonth||"الشهر الحالي"}</span></section>
   {loading?<div className="records-empty">جارٍ تحميل نقاط الأبناء...</div>:loadError?<div className="records-empty">{loadError}<button type="button" className="records-retry" onClick={reload}>إعادة المحاولة</button></div>:
    <section className="guardian-evaluation-grid">
-    {(data.guardianEvaluationCards||[]).map(child=><article className={"guardian-child-card "+(child.isTopThree?"guardian-child-winner":"")} key={child.student_id}>
+    {guardianCards.map(child=><article className={"guardian-child-card "+(child.isTopThree?"guardian-child-winner":"")} key={child.student_id}>
      {child.isTopThree&&<div className="guardian-award-art" aria-hidden="true"><svg viewBox="0 0 120 110" fill="none"><path d="M39 20h42v26c0 17-9 28-21 28S39 63 39 46V20Z" fill="#F4C85A" stroke="#B98524" strokeWidth="2.5"/><path d="M39 27H22v9c0 14 9 22 22 22M81 27h17v9c0 14-9 22-22 22" stroke="#D9A83D" strokeWidth="7" strokeLinecap="round"/><path d="M60 74v13M43 88h34M49 96h22" stroke="#B98524" strokeWidth="5" strokeLinecap="round"/><path d="m60 28 3.4 7 7.7 1.1-5.6 5.5 1.3 7.8-6.8-3.7-6.8 3.7 1.3-7.8-5.6-5.5 7.7-1.1Z" fill="#FFF5C9"/></svg></div>}
      <div className="guardian-child-card-head"><div><small>نتيجة التقييم التربوي</small><h2>{child.name}</h2></div>{child.isTopThree&&<span className="guardian-winner-star" aria-label="من الأوائل"><svg viewBox="0 0 24 24"><path d="m12 2 3 6.1 6.7 1-4.9 4.8 1.2 6.8-6-3.2-6 3.2 1.2-6.8-4.9-4.8 6.7-1Z"/></svg></span>}</div>
      {child.eligible?<><div className="guardian-points"><strong>{child.grade}</strong><span>نقطة من 100</span></div><div className="guardian-progress"><span style={{width:child.coverage+"%"}}/></div><small className="guardian-coverage">اكتمال التقييم {child.coverage}%</small>
       {child.isTopThree?<div className="guardian-congratulation"><strong>مبارك! ابنكم من الأوائل</strong><span>حصل على المركز {child.rank} هذا الشهر. نبارك له هذا التميز ونتمنى له دوام التوفيق.</span></div>:<p className="guardian-encouragement">واصلوا تشجيعه؛ كل خطوة في طريق التميز تستحق التقدير.</p>}
      </>:<div className="guardian-no-score">لم يكتمل تقييم هذا الشهر بعد. ستظهر النقاط والترتيب عند توفر تقييمات كافية.</div>}
     </article>)}
-    {!(data.guardianEvaluationCards||[]).length&&<div className="records-empty">لا توجد نتائج تقييم مسجلة لأبنائك في هذا الشهر حتى الآن.</div>}
+    {!guardianCards.length&&<div className="records-empty">لا توجد نتائج تقييم مسجلة لأبنائك في هذا الشهر حتى الآن.</div>}
    </section>}
   <p className="guardian-evaluation-note">تُحدَّث النتيجة خلال الشهر الحالي، وتُستبدل تلقائيًا بنتيجة الشهر الجديد عند بدايته.</p>
  </main>;
