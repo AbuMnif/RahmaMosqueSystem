@@ -5,7 +5,7 @@ import { fetchAllRows } from "../../../lib/fetchAll";
 import { rejectPreviewWrite } from "../../../lib/previewAccess";
 
 export const dynamic = "force-dynamic";
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;\nconst validDate = value => { if (!DATE.test(value)) return false; const parsed = new Date(value + "T00:00:00.000Z"); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value; };
 const SCORE_KEYS = ["punctuality", "behavior", "memorization", "appearance", "prayer"];
 const FIELD = {
   punctuality: "punctuality_score",
@@ -61,7 +61,7 @@ export async function GET(request) {
     const from = url.searchParams.get("from") || new Date().toISOString().slice(0, 10);
     const to = url.searchParams.get("to") || from;
     const selectedClass = url.searchParams.get("class_id") || "";
-    if (!DATE.test(from) || !DATE.test(to) || from > to)
+    if (!validDate(from) || !validDate(to) || from > to)
       return NextResponse.json({ error: "نطاق التاريخ غير صحيح." }, { status: 400 });
 
     const scope = await scopeFor(admin, profile);
@@ -123,7 +123,7 @@ export async function POST(request) {
     const date = String(payload.evaluation_date || "");
     const prayerApplicable = payload.prayer_applicable !== false;
     const inputRows = Array.isArray(payload.rows) ? payload.rows : [];
-    if (!classId || !DATE.test(date) || !inputRows.length || inputRows.length > 500)
+    if (!classId || !validDate(date) || !inputRows.length || inputRows.length > 500)
       return NextResponse.json({ error: "تحقق من الحلقة والتاريخ وقائمة الطلاب." }, { status: 400 });
     if (!(await allowedClass(admin, profile, classId)))
       return NextResponse.json({ error: "هذه الحلقة غير مسندة إلى حسابك." }, { status: 403 });
