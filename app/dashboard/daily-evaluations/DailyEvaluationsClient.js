@@ -22,7 +22,8 @@ const asValue = (score, excused) => excused ? "excused" : score === null || scor
 const percent = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
 
 async function applyPendingEvaluations(base, accountId, from, to) {
-  const operations = await listAllEducationalOperations(accountId);
+  let operations = [];
+  try { operations = await listAllEducationalOperations(accountId); } catch { return base; }
   const records = [...(base.records || [])];
   for (const operation of operations) {
     if (operation.operation !== "daily_evaluation_batch") continue;
@@ -88,7 +89,7 @@ export default function DailyEvaluationsClient({ profile }) {
         if (!cached) throw new Error("لا توجد نسخة شهرية محفوظة لهذا القسم. اتصل بالإنترنت وافتح الشهر أولًا.");
         const visible = await applyPendingEvaluations(cached, profile.id, monthStart, monthEnd);
         setData(visible);
-        if (!classId && cached.classes?.length) setClassId(cached.classes[0].id);
+        setClassId(current => current || cached.classes?.[0]?.id || "");
         setNotice("تعمل دون اتصال من نسخة هذا الشهر المحفوظة. ستُزامن التقييمات الجديدة عند عودة الإنترنت.");
         return;
       }
@@ -98,7 +99,7 @@ export default function DailyEvaluationsClient({ profile }) {
       try { localStorage.setItem(cacheKey, JSON.stringify(result.data)); } catch {}
       const visible = await applyPendingEvaluations(result.data, profile.id, monthStart, monthEnd);
       setData(visible);
-      if (!classId && result.data.classes?.length) setClassId(result.data.classes[0].id);
+      setClassId(current => current || result.data.classes?.[0]?.id || "");
     } catch(e) {
       try {
         const cached = JSON.parse(localStorage.getItem("awn-daily-evaluations-v1:" + profile.id + ":" + monthStart) || "null");
