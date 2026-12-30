@@ -29,6 +29,8 @@ async function applyPendingEvaluations(base, accountId, from, to) {
     const payload = operation.payload || {};
     if (payload.evaluation_date < from || payload.evaluation_date > to) continue;
     for (const item of payload.rows || []) {
+      const hasMark = criteria.some(c => item.scores?.[c.key] !== null && item.scores?.[c.key] !== undefined || item.excused?.[c.key] === true) || Boolean(item.note);
+      if (!hasMark) continue;
       const row = {
         id: "local-" + operation.operationId + "-" + item.student_id,
         class_id: payload.class_id, student_id: item.student_id,
