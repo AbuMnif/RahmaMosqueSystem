@@ -35,3 +35,17 @@
  .ta-export-buttons button{min-width:0;width:100%;padding:10px 8px;font-size:13px}
  .ta-header-refresh{justify-self:start}
 }
+
+/* دفتر التحضير الشهري للمعلمين */
+.ta-month-book{max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.ta-month-book table{width:max-content;min-width:100%;font-size:11px}
+.ta-month-book th,.ta-month-book td{min-width:34px;padding:5px 3px;text-align:center;white-space:nowrap}
+.ta-month-book thead th{position:sticky;top:0;z-index:2}
+.ta-month-book th:nth-child(2){position:sticky;right:0;z-index:3;min-width:145px;text-align:right;background:#f2f6ef}
+.ta-month-book tbody th:nth-child(2){background:#fff}
+.ta-month-cell{display:grid;place-items:center;width:28px;height:28px;margin:auto;border:1px solid #dce5dc;border-radius:6px;background:#fff;color:#879187;font:inherit;font-weight:700;cursor:pointer}
+.ta-month-cell.is-present{background:#e6f5e7;border-color:#a9d8ae;color:#176b2d}
+.ta-month-cell.is-absent{background:#fff0ed;border-color:#efc0b8;color:#a52b20}
+.ta-month-cell:disabled{cursor:default;opacity:1}
+.ta-month-cell:disabled:not(.is-present):not(.is-absent){background:#f6f7f4}
+.ta-date select{height:44px;max-width:100%;padding:8px 12px;border:1px solid #dce5dc;border-radius:9px;background:#fff;color:#174c35;font:inherit}
