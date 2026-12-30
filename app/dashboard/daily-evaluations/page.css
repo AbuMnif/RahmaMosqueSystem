@@ -89,3 +89,17 @@
  .daily-evaluations-embedded .de-filters{margin:12px 0}
  .daily-evaluations-embedded .de-panel{margin:0 0 14px}
 }
+
+.de-awards-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:10px 0 18px;padding:18px 20px;border:1px solid #e8e1c9;border-radius:20px;background:linear-gradient(120deg,#fffaf0,#fff 72%);overflow:hidden}
+.de-awards-intro>div:first-child>span{color:#a57b2c;font-size:11px;font-weight:800}.de-awards-intro h3{margin:5px 0;color:#46391f;font-size:21px}.de-awards-intro p{margin:0;color:#8d8066;font-size:12px}.de-cup-art{width:110px;flex:0 0 110px}.de-cup-art svg{display:block;width:100%;height:auto}
+.de-podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px;align-items:end}
+.de-podium-card{position:relative;display:flex;align-items:center;flex-direction:column;gap:7px;min-width:0;padding:18px 8px 15px;border:1px solid #e8e5dc;border-radius:17px;background:linear-gradient(180deg,#fff,#fbfaf6);text-align:center;animation:de-award-in .5s both}
+.de-podium-card:nth-child(1){animation-delay:.08s}.de-podium-card:nth-child(2){animation-delay:.16s}.de-podium-card:nth-child(3){animation-delay:.24s}
+@keyframes de-award-in{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.de-podium-star{display:grid;place-items:center;width:38px;height:38px;border-radius:13px;background:#f8f0d9;color:#bd8e2e}.de-podium-star svg{width:22px;height:22px;fill:currentColor}
+.de-podium-rank{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#f3e7c6;color:#8a6522;font-size:12px}
+.de-podium-card strong{max-width:100%;overflow:hidden;color:#354b3c;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.de-podium-card>span{color:#176044;font-size:17px;font-weight:900}.de-podium-card small{color:#89958d;font-size:10px}
+.de-podium-1{padding-top:25px;border-color:#e6cf8b;background:linear-gradient(180deg,#fff9e7,#fff)}.de-podium-1 .de-podium-star{width:46px;height:46px;background:#f7e8b7;color:#b98524}.de-podium-1 .de-podium-rank{background:#eac85d;color:#fff}
+.de-podium-2 .de-podium-star{background:#eef1f2;color:#7d8d96}.de-podium-2 .de-podium-rank{background:#dce4e8;color:#53656e}
+.de-podium-3 .de-podium-star{background:#f6e8dc;color:#ad7953}.de-podium-3 .de-podium-rank{background:#e8c7ad;color:#fff}
+@media(max-width:520px){.de-awards-intro{padding:13px}.de-cup-art{width:82px;flex-basis:82px}.de-podium{gap:6px}.de-podium-card{padding:13px 5px}.de-podium-card strong{font-size:10px}.de-podium-card>span{font-size:15px}}
