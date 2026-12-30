@@ -75,3 +75,17 @@
  .daily-evaluations-page{background:#fff;padding:0}.de-heading,.de-filters,.de-tabs,.de-alert,.de-export-actions,.de-toolbar,.de-bulk-tools,.de-save-row,.de-legend,.de-readonly,.de-footnote{display:none!important}
  .de-panel{margin:0;padding:0;border:0;box-shadow:none}.de-table-wrap{overflow:visible;border:0}.de-table-wrap table{min-width:0!important;font-size:9px}.de-table-wrap th,.de-table-wrap td{padding:5px!important;white-space:normal!important}
 }
+
+
+/* Embedded in the educational records page rather than a standalone module. */
+.daily-evaluations-embedded{min-height:0;padding:0 0 8px;background:transparent;overflow:visible}
+.daily-evaluations-embedded .de-heading{padding:0 0 16px;background:transparent;border-bottom:1px solid var(--de-line)}
+.daily-evaluations-embedded .de-alert{margin:12px 0}
+.daily-evaluations-embedded .de-filters{margin:14px 0}
+.daily-evaluations-embedded .de-tabs{padding-inline:0}
+.daily-evaluations-embedded .de-panel{margin:0 0 16px}
+@media(max-width:720px){
+ .daily-evaluations-embedded .de-heading{padding:0 0 13px}
+ .daily-evaluations-embedded .de-filters{margin:12px 0}
+ .daily-evaluations-embedded .de-panel{margin:0 0 14px}
+}
