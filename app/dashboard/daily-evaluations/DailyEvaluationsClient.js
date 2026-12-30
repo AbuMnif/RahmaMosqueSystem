@@ -24,7 +24,7 @@ async function applyPendingEvaluations(base, accountId, from, to) {
   try { operations = await listAllEducationalOperations(accountId); } catch { return base; }
   const records = [...(base.records || [])];
   for (const operation of operations) {
-    if (operation.operation !== "daily_evaluation_batch") continue;
+    if (!["pending","syncing","failed"].includes(operation.status) || operation.operation !== "daily_evaluation_batch") continue;
     const payload = operation.payload || {};
     if (payload.evaluation_date < from || payload.evaluation_date > to) continue;
     for (const item of payload.rows || []) {
