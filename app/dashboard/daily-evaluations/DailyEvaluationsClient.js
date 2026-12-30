@@ -19,6 +19,16 @@ const nameOf = s => s?.full_name || [s?.first_name,s?.middle_name,s?.last_name].
 const emptyMark = () => ({ scores: { punctuality:"", behavior:"", memorization:"", appearance:"", prayer:"" }, note:"" });
 const asValue = (score, excused) => excused ? "excused" : score === null || score === undefined ? "" : String(score);
 const percent = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+function AwardArt({kind="cup"}) {
+ return <svg viewBox="0 0 120 110" fill="none" aria-hidden="true">
+  <path d="M39 20h42v26c0 17-9 28-21 28S39 63 39 46V20Z" fill="#F4C85A" stroke="#B98524" strokeWidth="2.5"/>
+  <path d="M39 27H22v9c0 14 9 22 22 22M81 27h17v9c0 14-9 22-22 22" stroke="#D9A83D" strokeWidth="7" strokeLinecap="round"/>
+  <path d="M60 74v14M43 92h34" stroke="#B98524" strokeWidth="5" strokeLinecap="round"/>
+  <path d="m60 30 3.8 7.7 8.5 1.2-6.2 6 1.5 8.5-7.6-4-7.6 4 1.5-8.5-6.2-6 8.5-1.2L60 30Z" fill="#FFF7D9"/>
+  <path d="m20 13 2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7L20 13ZM99 8l2 4 4.5.7-3.2 3.1.8 4.5-4.1-2.1-4.1 2.1.8-4.5-3.2-3.1 4.5-.7 2-4Z" fill="#E7B849"/>
+  <path d="M13 79h94" stroke="#DCE9DE" strokeWidth="2" strokeLinecap="round"/>
+ </svg>;
+}
 
 async function applyPendingEvaluations(base, accountId, from, to) {
   let operations = [];
@@ -311,7 +321,9 @@ export default function DailyEvaluationsClient({ profile, initialData, onRefresh
 
     {tab==="stars"&&<section className="de-panel">
       <div className="de-panel-head"><div><h2>نجوم عَون</h2><p>ترتيب الطلاب بناءً على النسبة العامة، ثم التسميع، ثم الحضور المبكر عند التعادل.</p></div></div>
-      <div className="de-star-list">{ranked.length?ranked.map((r,i)=><article key={r.student_id}><b className="de-rank">{r.rank}</b><div><strong>{r.name}</strong><small>اكتمال التقييم {r.coverage}% · {r.records} يومًا</small></div><b className="de-grade">{r.grade}%</b></article>):<p className="de-empty">لا يوجد ترتيب مؤهل بعد. يلزم تسجيل تقييمات كافية لاكتمال 80% على الأقل.</p>}</div>
+      <div className="de-awards-intro"><div><span>منصة التميز</span><h3>أبطال الحلقة</h3><p>نحتفي بالاجتهاد والاستمرار والإنجاز.</p></div><div className="de-cup-art"><AwardArt/></div></div>
+      <div className="de-podium">{ranked.slice(0,3).map((r,i)=><article key={r.student_id} className={"de-podium-card de-podium-"+(r.rank<=3?r.rank:"other")}><div className="de-podium-star" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 2 3 6.1 6.7 1-4.9 4.8 1.2 6.8-6-3.2-6 3.2 1.2-6.8-4.9-4.8 6.7-1Z"/></svg></div><b className="de-podium-rank">{r.rank}</b><strong>{r.name}</strong><span>{r.grade}%</span><small>اكتمال {r.coverage}%</small></article>)}</div>
+      <div className="de-star-list">{ranked.length?ranked.slice(3).map(r=><article key={r.student_id}><b className="de-rank">{r.rank}</b><div><strong>{r.name}</strong><small>اكتمال التقييم {r.coverage}% · {r.records} يومًا</small></div><b className="de-grade">{r.grade}%</b></article>):null}{!ranked.length&&<p className="de-empty">لا يوجد ترتيب مؤهل بعد. يلزم تسجيل تقييمات كافية لاكتمال 80% على الأقل.</p>}</div>
       <p className="de-footnote">لا يدخل الطالب في الترتيب حتى يبلغ اكتمال تقييمه 80% من الفرص المنطبقة. لا يُحتسب العذر أو اليوم غير المنطبق كنقطة صفر.</p>
     </section>}
   </section>;
