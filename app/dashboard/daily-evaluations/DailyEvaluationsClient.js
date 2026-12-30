@@ -3,6 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AppHeader from "../../components/AppHeader";
 import { getCalendar, todayISO } from "../../../lib/dates";
 import { exportWorkbook } from "../../../lib/exportUtils";
+import { enqueueEducationalOperation } from "../../../lib/educationalOfflineStore";
+import { notifyQueueChanged } from "../../../lib/offlineSync";
+import useOfflineSync from "../../components/useOfflineSync";
+import OfflineSyncBar from "../../components/OfflineSyncBar";
 
 const today = todayISO();
 const criteria = [
@@ -48,16 +52,33 @@ export default function DailyEvaluationsClient({ profile }) {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      if (!navigator.onLine) throw new Error("يلزم الاتصال بالإنترنت لتحميل التقييمات وحفظها بأمان.");
+      const cacheKey = "awn-daily-evaluations-v1:" + profile.id + ":" + monthStart;
+      if (!navigator.onLine) {
+        const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+        if (!cached) throw new Error("لا توجد نسخة شهرية محفوظة لهذا القسم. اتصل بالإنترنت وافتح الشهر أولًا.");
+        setData(cached);
+        if (!classId && cached.classes?.length) setClassId(cached.classes[0].id);
+        setNotice("تعمل دون اتصال من نسخة هذا الشهر المحفوظة. ستُزامن التقييمات الجديدة عند عودة الإنترنت.");
+        return;
+      }
       const response = await fetch("/api/daily-evaluations?from="+monthStart+"&to="+monthEnd,{cache:"no-store"});
       const result = await response.json().catch(()=>({}));
       if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحميل التقييمات.");
       setData(result.data);
+      try { localStorage.setItem(cacheKey, JSON.stringify(result.data)); } catch {}
       if (!classId && result.data.classes?.length) setClassId(result.data.classes[0].id);
-    } catch(e) { setError(e.message || "تعذر تحميل البيانات."); }
+    } catch(e) {
+      try {
+        const cached = JSON.parse(localStorage.getItem("awn-daily-evaluations-v1:" + profile.id + ":" + monthStart) || "null");
+        if (!cached) throw e;
+        setData(cached);
+        setNotice("تعذر تحديث البيانات؛ تُعرض آخر نسخة شهرية محفوظة على الجهاز.");
+      } catch { setError(e.message || "تعذر تحميل البيانات."); }
+    }
     finally { setLoading(false); }
-  },[monthStart,monthEnd]);
+  },[monthStart,monthEnd,profile.id]);
   useEffect(()=>{load()},[load]);
+  const syncStatus = useOfflineSync(profile.id, { onSynced: () => load() });
 
   const classInfo = data.classes.find(x=>x.id===classId);
   const studentsById = useMemo(()=>new Map(data.students.map(s=>[s.id,s])),[data.students]);
@@ -111,7 +132,6 @@ export default function DailyEvaluationsClient({ profile }) {
     if(saving||data.readOnly||date>today||!classId||!roster.length)return;
     setSaving(true);setError("");setNotice("");
     try{
-      if(!navigator.onLine)throw new Error("لا يوجد اتصال. لم تُحفظ أي تغييرات؛ أعد المحاولة عند عودة الإنترنت.");
       const rows=roster.map(s=>{
         const mark=drafts[s.id]||emptyMark(),scores={},excused={};
         criteria.forEach(c=>{
@@ -122,7 +142,14 @@ export default function DailyEvaluationsClient({ profile }) {
         if(!prayerApplicable){scores.prayer=null;excused.prayer=false;}
         return {student_id:s.id,scores,excused,note:mark.note||""};
       });
-      const response=await fetch("/api/daily-evaluations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({class_id:classId,evaluation_date:date,prayer_applicable:prayerApplicable,rows})});
+      const payload={class_id:classId,evaluation_date:date,prayer_applicable:prayerApplicable,rows};
+      if(!navigator.onLine){
+        await enqueueEducationalOperation({accountId:profile.id,operationId:crypto.randomUUID(),operation:"daily_evaluation_batch",payload});
+        setNotice("تم حفظ تقييمات الحلقة على هذا الجهاز. ستُزامن تلقائيًا عند عودة الإنترنت.");
+        await notifyQueueChanged(profile.id);
+        return;
+      }
+      const response=await fetch("/api/daily-evaluations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       const result=await response.json().catch(()=>({}));
       if(!response.ok||!result.success)throw new Error(result.error||"تعذر حفظ التقييم.");
       setNotice("تم حفظ تقييم "+result.saved+" طالبًا في "+classInfo?.name+" بتاريخ "+date+".");
@@ -180,6 +207,7 @@ export default function DailyEvaluationsClient({ profile }) {
 
   return <main className="daily-evaluations-page" dir="rtl">
     <AppHeader profile={profile}/>
+    <OfflineSyncBar status={syncStatus}/>
     <header className="de-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>التقييم التربوي اليومي</h1><p>تقييم متوازن للانضباط والسلوك والتسميع والمظهر والصلاة جماعة.</p></div><span className="de-pill">2 / 1 / 0</span></header>
     {error&&<div className="de-alert de-error" role="alert">{error}</div>}
     {notice&&<div className="de-alert" role="status">{notice}</div>}
