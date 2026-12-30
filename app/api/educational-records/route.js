@@ -6,6 +6,7 @@ import { createSupabaseAdmin } from "../../../lib/supabaseAdmin";
 import { fetchAllRows } from "../../../lib/fetchAll";
 import { resolvePreviewTarget } from "../../../lib/previewAccess";
 import { applyMonthSave } from "../../../lib/attendanceMonthApply";
+import { getCalendar, todayISO } from "../../../lib/dates";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
@@ -80,6 +81,12 @@ export async function GET(request) {
     const sr = { data: scope.studentIds ? studentRows.filter(x => scope.studentIds.includes(x.id)) : studentRows };
     const classIds = cr.data.map(x => x.id), studentIds = sr.data.map(x => x.id);
     const studentNameById = new Map(sr.data.map(student => [student.id, [student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")]));
+    const currentCalendar=getCalendar();
+    const currentHijri=currentCalendar.fromISO(todayISO());
+    const currentMonthDays=currentHijri?currentCalendar.grid(currentHijri.year,currentHijri.month).days:[];
+    const currentMonthStart=currentMonthDays[0]?.iso||todayISO();
+    const currentMonthEnd=currentMonthDays.at(-1)?.iso||todayISO();
+    const currentMonthLabel=currentHijri?currentCalendar.months[currentHijri.month-1]+" "+currentHijri.year+" "+currentCalendar.suffix:"الشهر الحالي";
     const [a,m,e,n,en,as,dailyEvaluations] = await Promise.all([
       fetchAllRows(chunk => admin.from("attendance_records").select("*").in("student_id", chunk).order("attendance_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"attendance_date" }),
       fetchAllRows(chunk => admin.from("memorization_records").select("*").in("student_id", chunk).order("record_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"record_date" }),
@@ -87,8 +94,63 @@ export async function GET(request) {
       fetchAllRows(chunk => admin.from("teacher_notes").select("*").in("student_id", chunk).order("note_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"note_date" }),
       fetchAllRows(chunk => admin.from("student_enrollments").select("*").in("student_id", chunk).order("id"), safeIds(studentIds)),
       fetchAllRows(chunk => admin.from("class_teachers").select("class_id,teacher_id,teaching_days").in("class_id", chunk).order("id"), safeIds(classIds)),
-      profile.role === "guardian" ? [] : fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).in("student_id", safeIds(studentIds)).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }),
+      profile.role === "guardian" ? fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).gte("evaluation_date", currentMonthStart).lte("evaluation_date", currentMonthEnd).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }) : fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).in("student_id", safeIds(studentIds)).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }),
     ]);
+    let guardianEvaluationCards=[];
+    if(profile.role==="guardian"&&studentIds.length&&classIds.length){
+      const allMonthEnrollments=await fetchAllRows(()=>admin.from("student_enrollments").select("student_id,class_id,start_date,end_date").in("class_id",safeIds(classIds)).lte("start_date",currentMonthEnd).or(`end_date.is.null,end_date.gte.${currentMonthStart}`).order("id"),null);
+      const criteria=[
+        {key:"punctuality",score:"punctuality_score",excused:"punctuality_excused"},
+        {key:"behavior",score:"behavior_score",excused:"behavior_excused"},
+        {key:"memorization",score:"memorization_score",excused:"memorization_excused"},
+        {key:"appearance",score:"appearance_score",excused:"appearance_excused"},
+        {key:"prayer",score:"prayer_score",excused:"prayer_excused"},
+      ];
+      const summaries=[];
+      for(const classId of classIds){
+        const classRecords=dailyEvaluations.filter(row=>row.class_id===classId);
+        const dates=[...new Set(classRecords.map(row=>row.evaluation_date))].sort();
+        const enrollments=allMonthEnrollments.filter(row=>row.class_id===classId&&row.start_date<=currentMonthEnd&&(!row.end_date||row.end_date>=currentMonthStart));
+        const enrolledStudentIds=[...new Set(enrollments.map(row=>row.student_id))];
+        const rows=enrolledStudentIds.map(studentId=>{
+          const relevantDates=dates.filter(date=>enrollments.some(enrollment=>enrollment.student_id===studentId&&enrollment.start_date<=date&&(!enrollment.end_date||enrollment.end_date>=date)));
+          const studentRecords=classRecords.filter(row=>row.student_id===studentId&&relevantDates.includes(row.evaluation_date));
+          const byDate=new Map(studentRecords.map(row=>[row.evaluation_date,row]));
+          let expected=0,covered=0,scored=0;
+          const stats=Object.fromEntries(criteria.map(item=>[item.key,{earned:0,count:0}]));
+          for(const date of relevantDates){
+            const sameDay=classRecords.find(row=>row.evaluation_date===date);
+            const prayerApplies=sameDay?.prayer_applicable!==false;
+            const record=byDate.get(date);
+            for(const item of criteria){
+              if(item.key==="prayer"&&!prayerApplies)continue;
+              expected++;
+              if(!record)continue;
+              const score=record[item.score],excused=record[item.excused];
+              if(score!==null&&score!==undefined){covered++;scored++;stats[item.key].earned+=Number(score);stats[item.key].count++;}
+              else if(excused)covered++;
+            }
+          }
+          const coverage=expected?Math.round(covered/expected*1000)/10:0;
+          const grades=criteria.map(item=>stats[item.key].count?stats[item.key].earned/(stats[item.key].count*2)*100:null).filter(value=>value!==null);
+          const grade=grades.length?Math.round(grades.reduce((sum,value)=>sum+value,0)/grades.length*10)/10:0;
+          return {student_id:studentId,expected,scored,coverage,grade,
+            memorization:stats.memorization.count?stats.memorization.earned/stats.memorization.count:-1,
+            punctuality:stats.punctuality.count?stats.punctuality.earned/stats.punctuality.count:-1};
+        });
+        const ranked=rows.filter(row=>row.expected>0&&row.scored>0&&row.coverage>=80)
+          .sort((a,b)=>b.grade-a.grade||b.memorization-a.memorization||b.punctuality-a.punctuality||
+            (studentNameById.get(a.student_id)||"").localeCompare(studentNameById.get(b.student_id)||"","ar"))
+          .map((row,index,array)=>({...row,rank:index>0&&row.grade===array[index-1].grade&&row.memorization===array[index-1].memorization&&row.punctuality===array[index-1].punctuality?array[index-1].rank:index+1}));
+        for(const row of rows.filter(item=>studentIds.includes(item.student_id))){
+          const placed=ranked.find(item=>item.student_id===row.student_id);
+          summaries.push({student_id:row.student_id,name:studentNameById.get(row.student_id)||"—",grade:row.grade,coverage:row.coverage,rank:placed?.rank??null,isTopThree:Boolean(placed&&placed.rank<=3),eligible:Boolean(placed)});
+        }
+      }
+      const byStudent=new Map();
+      for(const item of summaries){const old=byStudent.get(item.student_id);if(!old||item.eligible&&!old.eligible)byStudent.set(item.student_id,item);}
+      guardianEvaluationCards=[...byStudent.values()];
+    }
     const examIds = e.map(x => x.id);
     const rr = await fetchAllRows(chunk => admin.from("exam_results").select("*").in("exam_id", chunk).order("id"), safeIds(examIds));
     const teacherIds = [...new Set(as.map(x => x.teacher_id))];
@@ -102,7 +164,7 @@ export async function GET(request) {
       const changerIds=[...new Set(audit.map(x=>x.changed_by).filter(Boolean))];
       changers=changerIds.length?await fetchAllRows(chunk => admin.from("profiles").select("id,full_name").in("id",chunk).order("id"),changerIds):[];
     }
-    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], dailyEvaluations:(dailyEvaluations||[]).map(x=>({...x,student_name:studentNameById.get(x.student_id)||"—"})), auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
+    return NextResponse.json({ success:true, data:{ profile, readOnly:Boolean(previewTarget)||["platform_supervisor","guardian"].includes(profile.role), classes:cr.data||[], students:sr.data||[], attendance:a||[], memorization:m||[], exams:e||[], notes:n||[], enrollments:en||[], assignments:as||[], examResults:rr||[], dailyEvaluations:profile.role==="guardian"?[]:(dailyEvaluations||[]).map(x=>({...x,student_name:studentNameById.get(x.student_id)||"—"})), guardianEvaluationCards, guardianEvaluationMonth:profile.role==="guardian"?currentMonthLabel:null, auditLogs:(audit||[]).map(x=>({...x,changed_by_name:changers?.find(p=>p.id===x.changed_by)?.full_name||"النظام"})), fetchedAt:new Date().toISOString() } });
   } catch (e) { console.error("Educational records GET", e); return NextResponse.json({ error:"تعذر تحميل بيانات السجل التعليمي." }, { status:500 }); }
 }
 export async function POST(request) {
