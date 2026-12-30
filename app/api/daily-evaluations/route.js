@@ -5,7 +5,8 @@ import { fetchAllRows } from "../../../lib/fetchAll";
 import { rejectPreviewWrite } from "../../../lib/previewAccess";
 
 export const dynamic = "force-dynamic";
-const DATE = /^\d{4}-\d{2}-\d{2}$/;\nconst validDate = value => { if (!DATE.test(value)) return false; const parsed = new Date(value + "T00:00:00.000Z"); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value; };
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = value => { if (!DATE.test(value)) return false; const parsed = new Date(value + "T00:00:00.000Z"); return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0,10) === value; };
 const SCORE_KEYS = ["punctuality", "behavior", "memorization", "appearance", "prayer"];
 const FIELD = {
   punctuality: "punctuality_score",
