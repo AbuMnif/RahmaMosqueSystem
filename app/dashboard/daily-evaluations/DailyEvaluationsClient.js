@@ -1,0 +1,222 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import AppHeader from "../../components/AppHeader";
+import { getCalendar, todayISO } from "../../../lib/dates";
+import { exportWorkbook } from "../../../lib/exportUtils";
+
+const today = todayISO();
+const criteria = [
+  { key: "punctuality", label: "الحضور المبكر", score: "punctuality_score", excused: "punctuality_excused" },
+  { key: "behavior", label: "الأدب والسلوك", score: "behavior_score", excused: "behavior_excused" },
+  { key: "memorization", label: "تسميع المقرر", score: "memorization_score", excused: "memorization_excused" },
+  { key: "appearance", label: "اللبس والنظافة", score: "appearance_score", excused: "appearance_excused" },
+  { key: "prayer", label: "الصلاة جماعة", score: "prayer_score", excused: "prayer_excused" },
+];
+const nameOf = s => s?.full_name || [s?.first_name,s?.middle_name,s?.last_name].filter(Boolean).join(" ") || "—";
+const emptyMark = () => ({ scores: { punctuality:"", behavior:"", memorization:"", appearance:"", prayer:"" }, note:"" });
+const asValue = (score, excused) => excused ? "excused" : score === null || score === undefined ? "" : String(score);
+const percent = n => Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+
+export default function DailyEvaluationsClient({ profile }) {
+  const calendar = getCalendar();
+  const [date, setDate] = useState(today);
+  const [data, setData] = useState({ classes:[], students:[], enrollments:[], records:[], readOnly:false });
+  const [classId, setClassId] = useState("");
+  const [drafts, setDrafts] = useState({});
+  const [prayerApplicable, setPrayerApplicable] = useState(true);
+  const [tab, setTab] = useState("daily");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const hijri = calendar.fromISO(date);
+  const grid = hijri ? calendar.grid(hijri.year,hijri.month) : {days:[]};
+  const monthStart = grid.days[0]?.iso || date;
+  const monthEnd = grid.days.at(-1)?.iso || date;
+  const monthLabel = hijri ? calendar.months[hijri.month-1] + " " + hijri.year + " " + calendar.suffix : date;
+  const monthChoices = useMemo(() => {
+    if (!hijri) return [];
+    const out=[];
+    for(let delta=-18;delta<=6;delta++){
+      const n=hijri.year*12+hijri.month-1+delta,y=Math.floor(n/12),m=((n%12)+12)%12+1,g=calendar.grid(y,m);
+      if(g.days.length) out.push({value:g.days[0].iso,label:calendar.months[m-1]+" "+y+" "+calendar.suffix});
+    }
+    return out;
+  },[hijri?.year,hijri?.month]);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      if (!navigator.onLine) throw new Error("يلزم الاتصال بالإنترنت لتحميل التقييمات وحفظها بأمان.");
+      const response = await fetch("/api/daily-evaluations?from="+monthStart+"&to="+monthEnd,{cache:"no-store"});
+      const result = await response.json().catch(()=>({}));
+      if (!response.ok || !result.success) throw new Error(result.error || "تعذر تحميل التقييمات.");
+      setData(result.data);
+      if (!classId && result.data.classes?.length) setClassId(result.data.classes[0].id);
+    } catch(e) { setError(e.message || "تعذر تحميل البيانات."); }
+    finally { setLoading(false); }
+  },[monthStart,monthEnd]);
+  useEffect(()=>{load()},[load]);
+
+  const classInfo = data.classes.find(x=>x.id===classId);
+  const studentsById = useMemo(()=>new Map(data.students.map(s=>[s.id,s])),[data.students]);
+  const roster = useMemo(()=>data.enrollments
+    .filter(e=>e.class_id===classId && e.start_date<=date && (!e.end_date || e.end_date>=date))
+    .map(e=>studentsById.get(e.student_id)).filter(Boolean)
+    .sort((a,b)=>nameOf(a).localeCompare(nameOf(b),"ar")),
+  [data.enrollments,classId,date,studentsById]);
+  const dailyRecords = useMemo(()=>data.records.filter(r=>r.class_id===classId && r.evaluation_date===date),[data.records,classId,date]);
+  const dailyMap = useMemo(()=>new Map(dailyRecords.map(r=>[r.student_id,r])),[dailyRecords]);
+
+  useEffect(()=>{
+    if(!classId) return;
+    const existing = dailyRecords[0];
+    setPrayerApplicable(existing ? existing.prayer_applicable : true);
+    const next={};
+    for(const student of roster){
+      const r=dailyMap.get(student.id);
+      if(!r){next[student.id]=emptyMark();continue;}
+      const scores={},notes=r.note||"";
+      for(const c of criteria) scores[c.key]=asValue(r[c.score],r[c.excused]);
+      next[student.id]={scores,note:notes};
+    }
+    setDrafts(next);
+  },[classId,date,data.records,roster,dailyMap]);
+
+  const filteredRoster = useMemo(()=>{
+    const q=search.trim();
+    return q ? roster.filter(s=>nameOf(s).includes(q)) : roster;
+  },[roster,search]);
+
+  const updateMark=(studentId,key,value)=>{
+    setDrafts(prev=>({...prev,[studentId]:{...(prev[studentId]||emptyMark()),scores:{...(prev[studentId]?.scores||emptyMark().scores),[key]:value}}}));
+  };
+  const setAllExcellent=key=>{
+    setDrafts(prev=>{
+      const next={...prev};
+      roster.forEach(s=>{next[s.id]={...(next[s.id]||emptyMark()),scores:{...(next[s.id]?.scores||emptyMark().scores),[key]:key==="prayer"&&!prayerApplicable?"":"2"}}});
+      return next;
+    });
+  };
+  const setAllExcused=key=>{
+    setDrafts(prev=>{
+      const next={...prev};
+      roster.forEach(s=>{next[s.id]={...(next[s.id]||emptyMark()),scores:{...(next[s.id]?.scores||emptyMark().scores),[key]:key==="prayer"&&!prayerApplicable?"":"excused"}}});
+      return next;
+    });
+  };
+
+  const save = async()=>{
+    if(saving||data.readOnly||date>today||!classId||!roster.length)return;
+    setSaving(true);setError("");setNotice("");
+    try{
+      if(!navigator.onLine)throw new Error("لا يوجد اتصال. لم تُحفظ أي تغييرات؛ أعد المحاولة عند عودة الإنترنت.");
+      const rows=roster.map(s=>{
+        const mark=drafts[s.id]||emptyMark(),scores={},excused={};
+        criteria.forEach(c=>{
+          const v=mark.scores?.[c.key]??"";
+          scores[c.key]=v==="2"?2:v==="1"?1:v==="0"?0:null;
+          excused[c.key]=v==="excused";
+        });
+        if(!prayerApplicable){scores.prayer=null;excused.prayer=false;}
+        return {student_id:s.id,scores,excused,note:mark.note||""};
+      });
+      const response=await fetch("/api/daily-evaluations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({class_id:classId,evaluation_date:date,prayer_applicable:prayerApplicable,rows})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.success)throw new Error(result.error||"تعذر حفظ التقييم.");
+      setNotice("تم حفظ تقييم "+result.saved+" طالبًا في "+classInfo?.name+" بتاريخ "+date+".");
+      await load();
+    }catch(e){setError(e.message||"تعذر الحفظ.");}
+    finally{setSaving(false);}
+  };
+
+  const monthRecords = useMemo(()=>data.records.filter(r=>r.class_id===classId),[data.records,classId]);
+  const monthDates = useMemo(()=>[...new Set(monthRecords.map(r=>r.evaluation_date))].sort(),[monthRecords]);
+  const monthStudents = useMemo(()=>data.enrollments.filter(e=>e.class_id===classId && e.start_date<=monthEnd && (!e.end_date||e.end_date>=monthStart))
+    .map(e=>studentsById.get(e.student_id)).filter(Boolean)
+    .filter((s,i,a)=>a.findIndex(x=>x.id===s.id)===i)
+    .sort((a,b)=>nameOf(a).localeCompare(nameOf(b),"ar")),[data.enrollments,classId,monthStart,monthEnd,studentsById]);
+  const monthlyRows = useMemo(()=>monthStudents.map(student=>{
+    const enrollment=data.enrollments.filter(e=>e.class_id===classId&&e.student_id===student.id&&e.start_date<=monthEnd&&(!e.end_date||e.end_date>=monthStart));
+    const relevantDates=monthDates.filter(d=>enrollment.some(e=>e.start_date<=d&&(!e.end_date||e.end_date>=d)));
+    const records=monthRecords.filter(r=>r.student_id===student.id);
+    const byDate=new Map(records.map(r=>[r.evaluation_date,r]));
+    let expected=0,covered=0,earned=0,scored=0;
+    const stats={punctuality:{earned:0,count:0},behavior:{earned:0,count:0},memorization:{earned:0,count:0},appearance:{earned:0,count:0},prayer:{earned:0,count:0}};
+    for(const d of relevantDates){
+      const sameDay=monthRecords.filter(r=>r.evaluation_date===d);
+      const prayerApplies=sameDay[0]?.prayer_applicable!==false;
+      const r=byDate.get(d);
+      for(const c of criteria){
+        if(c.key==="prayer"&&!prayerApplies)continue;
+        expected++;
+        if(!r)continue;
+        const score=r[c.score],excused=r[c.excused];
+        if(score!==null&&score!==undefined){covered++;scored++;earned+=score;stats[c.key].earned+=score;stats[c.key].count++;}
+        else if(excused)covered++;
+      }
+    }
+    const coverage=expected?covered/expected*100:0;
+    const grade=scored?earned/(scored*2)*100:0;
+    return {student_id:student.id,name:nameOf(student),expected,covered,coverage:percent(coverage),scored,earned,grade:percent(grade),
+      memorization:stats.memorization.count?stats.memorization.earned/stats.memorization.count:-1,
+      punctuality:stats.punctuality.count?stats.punctuality.earned/stats.punctuality.count:-1,records:records.length};
+  }),[monthStudents,data.enrollments,classId,monthStart,monthEnd,monthDates,monthRecords]);
+  const ranked = useMemo(()=>monthlyRows.filter(r=>r.expected>0&&r.scored>0&&r.coverage>=80)
+    .sort((a,b)=>b.grade-a.grade||b.memorization-a.memorization||b.punctuality-a.punctuality||a.name.localeCompare(b.name,"ar"))
+    .map((r,i,arr)=>({...r,rank:i>0&&r.grade===arr[i-1].grade&&r.memorization===arr[i-1].memorization&&r.punctuality===arr[i-1].punctuality?arr[i-1].rank:i+1})),
+  [monthlyRows]);
+  const incomplete = monthlyRows.filter(r=>r.expected>0&&r.coverage<80).length;
+  const exportExcel=async()=>{
+    if(!monthlyRows.length)return;
+    const columns=[{header:"م",key:"number",width:7},{header:"اسم الطالب",key:"name",width:28},{header:"النسبة",key:"grade",width:12},{header:"اكتمال التقييم",key:"coverage",width:15},{header:"أيام التقييم",key:"records",width:13},{header:"الحضور المبكر",key:"punctuality",width:15},{header:"الأدب والسلوك",key:"behavior",width:15},{header:"التسميع",key:"memorization",width:13},{header:"اللبس والنظافة",key:"appearance",width:16},{header:"الصلاة جماعة",key:"prayer",width:15}];
+    const rows=monthlyRows.map((r,i)=>{
+      const byKey=Object.fromEntries(criteria.map(c=>[c.key,(()=>{let sum=0,count=0;monthRecords.filter(x=>x.student_id===r.student_id).forEach(x=>{if(x[c.score]!==null&&x[c.score]!==undefined){sum+=x[c.score];count++}});return count?percent(sum/count/2*100)+"%":"—"})()]));
+      return {number:i+1,name:r.name,grade:r.scored? r.grade+"%":"—",coverage:r.coverage+"%",records:r.records,...Object.fromEntries(criteria.map(c=>[c.key,byKey[c.key]]))};
+    });
+    await exportWorkbook({filename:"التقييم-التربوي-"+monthLabel+"-"+(classInfo?.name||"الحلقة"),title:"كشف التقييم التربوي · "+monthLabel,sheets:[{name:"كشف الشهر",title:"التقييم التربوي · "+monthLabel,subtitle:"منظومة عَون · "+(classInfo?.name||""),columns,rows}]});
+  };
+
+  return <main className="daily-evaluations-page" dir="rtl">
+    <AppHeader profile={profile}/>
+    <header className="de-heading"><div><small>منظومة عَون · مسجد التراحم</small><h1>التقييم التربوي اليومي</h1><p>تقييم متوازن للانضباط والسلوك والتسميع والمظهر والصلاة جماعة.</p></div><span className="de-pill">2 / 1 / 0</span></header>
+    {error&&<div className="de-alert de-error" role="alert">{error}</div>}
+    {notice&&<div className="de-alert" role="status">{notice}</div>}
+    <section className="de-filters">
+      <label>الحلقة<select value={classId} onChange={e=>setClassId(e.target.value)} disabled={loading||!data.classes.length}>{data.classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label>{tab==="daily"?"تاريخ التقييم":"الشهر الهجري"}{tab==="daily"?<input type="date" value={date} max={today} onChange={e=>setDate(e.target.value)}/>:<select value={monthStart} onChange={e=>setDate(e.target.value)}>{monthChoices.map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select>}</label>
+      <div className="de-class-note">{classInfo?.name||"اختر الحلقة"} · {tab==="daily"?roster.length+" طالب":"كشف "+monthLabel}</div>
+    </section>
+    <nav className="de-tabs" aria-label="أقسام التقييم">
+      <button className={tab==="daily"?"active":""} onClick={()=>setTab("daily")}>تقييم اليوم</button>
+      <button className={tab==="month"?"active":""} onClick={()=>setTab("month")}>كشف الشهر</button>
+      <button className={tab==="stars"?"active":""} onClick={()=>setTab("stars")}>نجوم عَون</button>
+    </nav>
+
+    {tab==="daily"&&<section className="de-panel">
+      <div className="de-panel-head"><div><h2>التسجيل الجماعي</h2><p>اختر درجة كل معيار. العذر لا يدخل في حساب النسبة ولا يُعامل كصفر.</p></div><span>{dailyRecords.length? "تم تسجيل هذا اليوم": "تقييم جديد"}</span></div>
+      <div className="de-legend"><span><b>2</b> ممتاز</span><span><b>1</b> مقبول</span><span><b>0</b> لم يحقق</span><span><b>ع</b> معذور</span><span><b>—</b> لم يُقيّم</span></div>
+      <div className="de-toolbar"><label className="de-prayer-toggle"><input type="checkbox" checked={prayerApplicable} onChange={e=>{setPrayerApplicable(e.target.checked);if(!e.target.checked)setDrafts(p=>Object.fromEntries(Object.entries(p).map(([id,v])=>[id,{...v,scores:{...v.scores,prayer:""}}])));}}/> الصلاة جماعة منطبقة في هذا اليوم</label><input className="de-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="ابحث عن طالب..."/></div>
+      <div className="de-bulk-tools"><b>تطبيق جماعي:</b>{criteria.map(c=><div key={c.key}><span>{c.label}</span><button disabled={c.key==="prayer"&&!prayerApplicable||!roster.length||data.readOnly} onClick={()=>setAllExcellent(c.key)}>ممتاز للجميع</button><button disabled={c.key==="prayer"&&!prayerApplicable||!roster.length||data.readOnly} onClick={()=>setAllExcused(c.key)}>عذر للجميع</button></div>)}</div>
+      {loading?<p className="de-empty">جارٍ تحميل البيانات...</p>:!classId?<p className="de-empty">لا توجد حلقات متاحة لهذا الحساب.</p>:!roster.length?<p className="de-empty">لا يوجد طلاب مسجلون في هذه الحلقة في هذا التاريخ.</p>:<div className="de-table-wrap"><table className="de-daily-table"><thead><tr><th>م</th><th>اسم الطالب</th>{criteria.map(c=><th key={c.key}>{c.label}</th>)}</tr></thead><tbody>{filteredRoster.map((s,i)=><tr key={s.id}><td>{i+1}</td><th>{nameOf(s)}</th>{criteria.map(c=><td key={c.key}><select aria-label={nameOf(s)+" - "+c.label} value={drafts[s.id]?.scores?.[c.key]??""} disabled={data.readOnly||c.key==="prayer"&&!prayerApplicable||date>today} onChange={e=>updateMark(s.id,c.key,e.target.value)}><option value="">—</option><option value="2">2 · ممتاز</option><option value="1">1 · مقبول</option><option value="0">0 · لم يحقق</option><option value="excused">معذور</option></select></td>)}</tr>)}</tbody></table></div>}
+      <div className="de-save-row"><span>المقيّم: {profile.full_name} · {date}</span><button onClick={save} disabled={saving||loading||data.readOnly||!roster.length||date>today}>{saving?"جارٍ الحفظ...":"حفظ تقييم الحلقة"}</button></div>
+      {data.readOnly&&<p className="de-readonly">هذا الحساب للعرض فقط ولا يمكنه تعديل التقييمات.</p>}
+    </section>}
+
+    {tab==="month"&&<section className="de-panel">
+      <div className="de-panel-head"><div><h2>كشف التقييم الشهري</h2><p>{classInfo?.name||""} · {monthLabel} · الأوزان متساوية لكل المعايير.</p></div><div className="de-export-actions"><button onClick={exportExcel} disabled={!monthlyRows.length}>تصدير Excel</button><button onClick={()=>window.print()} disabled={!monthlyRows.length}>طباعة / PDF</button></div></div>
+      <div className="de-stats"><span>الطلاب <b>{monthlyRows.length}</b></span><span>أيام جرى فيها تقييم <b>{monthDates.length}</b></span><span>يحتاجون استكمالًا <b>{incomplete}</b></span><span>متوسط الحلقة <b>{monthlyRows.length?percent(monthlyRows.reduce((s,r)=>s+r.grade,0)/monthlyRows.filter(r=>r.scored).length||0):0}%</b></span></div>
+      <div className="de-table-wrap"><table><thead><tr><th>م</th><th>اسم الطالب</th><th>النسبة</th><th>اكتمال التقييم</th><th>عدد الأيام</th><th>الترتيب</th></tr></thead><tbody>{monthlyRows.map((r,i)=><tr key={r.student_id}><td>{i+1}</td><th>{r.name}</th><td>{r.scored?r.grade+"%":"—"}</td><td>{r.coverage}%</td><td>{r.records}</td><td>{r.coverage>=80&&r.scored?(ranked.find(x=>x.student_id===r.student_id)?.rank??"—"):"يحتاج استكمالًا"}</td></tr>)}</tbody></table></div>
+      <p className="de-footnote">النسبة = النقاط المحققة ÷ (عدد المعايير غير المعذورة × 2). المعايير المعذورة لا تدخل في المقام، والصلاة لا تدخل إلا في الأيام المنطبقة. اكتمال 80% شرط للترتيب.</p>
+      <h3 className="de-subtitle">تفاصيل التقييمات اليومية</h3>
+      <div className="de-table-wrap"><table><thead><tr><th>التاريخ</th><th>الطالب</th>{criteria.map(c=><th key={c.key}>{c.label}</th>)}</tr></thead><tbody>{monthRecords.slice().sort((a,b)=>a.evaluation_date.localeCompare(b.evaluation_date)||String(a.student_name).localeCompare(String(b.student_name),"ar")).map(r=><tr key={r.id}><td>{r.evaluation_date}</td><th>{r.student_name}</th>{criteria.map(c=><td key={c.key}>{c.key==="prayer"&&!r.prayer_applicable?"غير منطبق":r[c.excused]?"معذور":r[c.score]===null?"—":r[c.score]}</td>)}</tr>)}</tbody></table></div>
+    </section>}
+
+    {tab==="stars"&&<section className="de-panel">
+      <div className="de-panel-head"><div><h2>نجوم عَون</h2><p>ترتيب الطلاب بناءً على النسبة العامة، ثم التسميع، ثم الحضور المبكر عند التعادل.</p></div></div>
+      <div className="de-star-list">{ranked.length?ranked.map((r,i)=><article key={r.student_id}><b className="de-rank">{r.rank}</b><div><strong>{r.name}</strong><small>اكتمال التقييم {r.coverage}% · {r.records} يومًا</small></div><b className="de-grade">{r.grade}%</b></article>):<p className="de-empty">لا يوجد ترتيب مؤهل بعد. يلزم تسجيل تقييمات كافية لاكتمال 80% على الأقل.</p>}</div>
+      <p className="de-footnote">لا يدخل الطالب في الترتيب حتى يبلغ اكتمال تقييمه 80% من الفرص المنطبقة. لا يُحتسب العذر أو اليوم غير المنطبق كنقطة صفر.</p>
+    </section>}
+  </main>;
+}
