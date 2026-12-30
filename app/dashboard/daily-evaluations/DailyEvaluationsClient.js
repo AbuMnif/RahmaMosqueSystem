@@ -236,7 +236,15 @@ export default function DailyEvaluationsClient({ profile }) {
       const byKey=Object.fromEntries(criteria.map(c=>[c.key,(()=>{let sum=0,count=0;monthRecords.filter(x=>x.student_id===r.student_id).forEach(x=>{if(x[c.score]!==null&&x[c.score]!==undefined){sum+=x[c.score];count++}});return count?percent(sum/count/2*100)+"%":"—"})()]));
       return {number:i+1,name:r.name,grade:r.scored? r.grade+"%":"—",coverage:r.coverage+"%",records:r.records,...Object.fromEntries(criteria.map(c=>[c.key,byKey[c.key]]))};
     });
-    await exportWorkbook({filename:"التقييم-التربوي-"+monthLabel+"-"+(classInfo?.name||"الحلقة"),title:"كشف التقييم التربوي · "+monthLabel,sheets:[{name:"كشف الشهر",title:"التقييم التربوي · "+monthLabel,subtitle:"منظومة عَون · "+(classInfo?.name||""),columns,rows}]});
+    const detailColumns=[{header:"التاريخ",key:"date",width:14},{header:"اسم الطالب",key:"name",width:28},...criteria.map(c=>({header:c.label,key:c.key,width:17}))];
+    const detailRows=monthRecords.slice().sort((a,b)=>a.evaluation_date.localeCompare(b.evaluation_date)||String(a.student_name).localeCompare(String(b.student_name),"ar")).map(r=>({
+      date:r.evaluation_date,name:r.student_name,
+      ...Object.fromEntries(criteria.map(c=>[c.key,c.key==="prayer"&&!r.prayer_applicable?"غير منطبق":r[c.excused]?"معذور":r[c.score]===null?"—":String(r[c.score])]))
+    }));
+    await exportWorkbook({filename:"التقييم-التربوي-"+monthLabel+"-"+(classInfo?.name||"الحلقة"),title:"كشف التقييم التربوي · "+monthLabel,sheets:[
+      {name:"كشف الشهر",title:"التقييم التربوي · "+monthLabel,subtitle:"منظومة عَون · "+(classInfo?.name||""),columns,rows},
+      {name:"تفاصيل الأيام",title:"تفاصيل التقييمات اليومية · "+monthLabel,subtitle:"منظومة عَون · "+(classInfo?.name||""),columns:detailColumns,rows:detailRows}
+    ]});
   };
 
   return <main className="daily-evaluations-page" dir="rtl">
