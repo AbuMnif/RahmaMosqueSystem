@@ -86,7 +86,7 @@ export async function GET(request) {
       fetchAllRows(chunk => admin.from("teacher_notes").select("*").in("student_id", chunk).order("note_date", { ascending:false }).order("id"), safeIds(studentIds), { sortKey:"note_date" }),
       fetchAllRows(chunk => admin.from("student_enrollments").select("*").in("student_id", chunk).order("id"), safeIds(studentIds)),
       fetchAllRows(chunk => admin.from("class_teachers").select("class_id,teacher_id,teaching_days").in("class_id", chunk).order("id"), safeIds(classIds)),
-      fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }),
+      fetchAllRows(chunk => admin.from("daily_student_evaluations").select("*").in("class_id", chunk).in("student_id", safeIds(studentIds)).order("evaluation_date", { ascending:false }).order("id"), safeIds(classIds), { sortKey:"evaluation_date" }),
     ]);
     const examIds = e.map(x => x.id);
     const rr = await fetchAllRows(chunk => admin.from("exam_results").select("*").in("exam_id", chunk).order("id"), safeIds(examIds));
