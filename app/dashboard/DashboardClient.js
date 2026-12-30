@@ -138,6 +138,7 @@ async function prepareOffline(profile, onProgress) {
     role: profile.role,
     lastVerifiedAt: verifiedAt,
     shellReadyAt: new Date().toISOString(),
+    shellVersion: "v8",
     dataBytes: totalBytes,
     recordCount,
     preparedAt: new Date().toISOString(),
@@ -199,7 +200,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
         ]);
         if (!active) return;
         const verifiedAt = Date.parse(meta?.lastVerifiedAt || "");
-        const valid = meta?.role === profile.role && Boolean(meta?.shellReadyAt)
+        const valid = meta?.role === profile.role && meta?.shellVersion === "v8" && Boolean(meta?.shellReadyAt)
           && verifiedAt > 0 && Date.now() >= verifiedAt && Date.now() - verifiedAt <= 48 * 60 * 60 * 1000;
         setOfflineStatus({
           state: valid ? "ready" : "not-ready",
