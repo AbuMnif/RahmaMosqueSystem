@@ -3,12 +3,26 @@ import { useEffect, useMemo, useState } from "react";
 import "./evaluation-entry.css";
 
 const OPTIONS = [
-  { value:"2", label:"ممتاز", short:"2", icon:"✦", tone:"excellent" },
-  { value:"1", label:"مقبول", short:"1", icon:"◒", tone:"average" },
-  { value:"0", label:"لم يحقق", short:"0", icon:"↗", tone:"low" },
-  { value:"excused", label:"معذور", short:"ع", icon:"—", tone:"excused" }
+  { value:"2", label:"ممتاز", short:"2", tone:"excellent" },
+  { value:"1", label:"مقبول", short:"1", tone:"average" },
+  { value:"0", label:"لم يحقق", short:"0", tone:"low" },
+  { value:"excused", label:"معذور", short:"ع", tone:"excused" }
 ];
 const KEYS = { "2":"2", "1":"1", "0":"0", "ع":"excused", e:"excused" };
+function LineIcon({type}) {
+ const shapes={
+ punctuality:<><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 2M9 2h6M12 2v2"/></>,
+ behavior:<><path d="M20.8 8.8c0 5.2-8.8 11-8.8 11S3.2 14 3.2 8.8A4.8 4.8 0 0 1 12 6.2a4.8 4.8 0 0 1 8.8 2.6Z"/></>,
+ memorization:<><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22Z"/><path d="M4 5.5v13A3.5 3.5 0 0 1 7.5 15H20"/></>,
+ appearance:<><path d="m8 3 4 2 4-2 5 4-3 4-2-1v12H8V10l-2 1-3-4Z"/><path d="m8 3 4 5 4-5"/></>,
+ prayer:<><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20v-1.4A5.2 5.2 0 0 1 8 13.4h2"/><circle cx="17" cy="9" r="2.5"/><path d="M15 14h1.5a4.5 4.5 0 0 1 4.5 4.5V20"/></>,
+ excellent:<><path d="m12 2.8 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.4l6.3-.9Z"/></>,
+ average:<><path d="M4 12a8 8 0 1 0 16 0"/><path d="M12 4v8l5 3"/></>,
+ low:<><path d="M12 3v18M5 14l7 7 7-7"/></>,
+ excused:<><path d="M5 12h14"/></>
+ };
+ return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shapes[type]||shapes.excellent}</svg>;
+}
 
 export default function EvaluationEntry({ criteria, students, roster, nameOf, drafts, disabled, prayerApplicable, onMark, onFillEmpty, canUndo, onUndo }) {
   const [onlyMissing, setOnlyMissing] = useState(false);
@@ -41,7 +55,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
       <div className="ee-progress-track"><span style={{width:(roster.length ? done / roster.length * 100 : 0)+"%"}} /></div>
       <div className="ee-overview-actions">
         <button type="button" className="ee-soft-action" disabled={disabled || done === roster.length} onClick={onFillEmpty}>✦ تعبئة الفراغات</button>
-        {canUndo && <button type="button" className="ee-undo" onClick={onUndo}>تراجع ↶</button>}
+        {canUndo && <button type="button" className="ee-undo" onClick={onUndo}>تراجع</button>}
       </div>
     </div>
     <div className="ee-student-tools">
@@ -70,10 +84,10 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
           const off = disabled || (c.key === "prayer" && !prayerApplicable);
           const value = drafts[student.id]?.scores?.[c.key] ?? "";
           return <section key={c.key} className={"ee-criterion "+(off?"is-off":"")} style={{"--ee-delay":(i*45)+"ms"}}>
-            <div className="ee-criterion-title"><span className="ee-criterion-number">{String(i+1).padStart(2,"0")}</span><strong>{c.label}</strong>{String(value)==="2"&&<span className="ee-picked">ممتاز</span>}</div>
+            <div className="ee-criterion-title"><span className="ee-criterion-icon"><LineIcon type={c.key}/></span><strong>{c.label}</strong>{String(value)==="2"&&<span className="ee-picked">ممتاز</span>}</div>
             <div className="ee-options" role="group" aria-label={c.label} onKeyDown={e=>!off&&onKeyDown(e,c.key)}>
               {OPTIONS.map(option=><button type="button" key={option.value} className={"ee-option ee-"+option.tone} aria-label={option.label} aria-pressed={String(value)===option.value} disabled={off} onClick={()=>onMark(student.id,c.key,String(value)===option.value?"":option.value)}>
-                <span className="ee-option-symbol">{option.icon}</span><span className="ee-option-label">{option.label}</span>
+                <span className="ee-option-symbol"><LineIcon type={option.tone}/></span><span className="ee-option-label">{option.label}</span>
               </button>)}
             </div>
           </section>;
@@ -84,7 +98,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
     <div className="ee-bottom-nav">
       <button type="button" className="ee-previous" disabled={!student || shown.length<2} onClick={()=>move(-1)}>السابق</button>
       <div className="ee-dots">{shown.slice(Math.max(0,index-2),Math.min(shown.length,index+3)).map((s,i)=><button key={s.id} type="button" aria-label={nameOf(s)} className={s.id===student?.id?"is-current":""} onClick={()=>setActiveId(s.id)}/>)}</div>
-      <button type="button" className="ee-next" disabled={!student || shown.length<2} onClick={()=>move(1)}>التالي <span>←</span></button>
+      <button type="button" className="ee-next" disabled={!student || shown.length<2} onClick={()=>move(1)}>التالي</button>
     </div>
     <p className="ee-shortcuts">اختصارات: <kbd>2</kbd> ممتاز <kbd>1</kbd> مقبول <kbd>0</kbd> لم يحقق <kbd>ع</kbd> معذور · الأسهم للتنقل بين الطلاب</p>
   </div>;
