@@ -185,7 +185,8 @@ export default function DailyEvaluationsClient({ profile }) {
       }
     }
     const coverage=expected?covered/expected*100:0;
-    const grade=scored?earned/(scored*2)*100:0;
+    const criterionGrades=criteria.map(c=>stats[c.key].count?stats[c.key].earned/(stats[c.key].count*2)*100:null).filter(v=>v!==null);
+    const grade=criterionGrades.length?criterionGrades.reduce((sum,v)=>sum+v,0)/criterionGrades.length:0;
     return {student_id:student.id,name:nameOf(student),expected,covered,coverage:percent(coverage),scored,earned,grade:percent(grade),
       memorization:stats.memorization.count?stats.memorization.earned/stats.memorization.count:-1,
       punctuality:stats.punctuality.count?stats.punctuality.earned/stats.punctuality.count:-1,records:records.length};
