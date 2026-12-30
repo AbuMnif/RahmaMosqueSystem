@@ -1,4 +1,4 @@
-const CACHE_NAME = "awn-educational-shell-v6";
+const CACHE_NAME = "awn-educational-shell-v7";
 const DASHBOARD_PATH = "/dashboard";
 const EDUCATIONAL_PATH = "/dashboard/educational-records";
 const TEACHER_ATTENDANCE_PATH = "/dashboard/teacher-attendance";
