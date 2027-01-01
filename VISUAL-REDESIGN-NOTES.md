@@ -1,0 +1,47 @@
+# AWN Visual Redesign — Implementation Notes
+
+## Safety and rollback
+- Repository: `AbuMnif/RahmaMosqueSystem`
+- Production branch: `main`
+- Baseline commit inspected: `82a7926bb4f9c5c6f4ce1ea5a2252f1d27128182`
+- Exact rollback branch: `backup/pre-visual-redesign-2027-01-02`
+- Isolated implementation branch: `redesign/awn-visual-2027-01`
+- The rollback branch was compared with `main` and was identical at creation time.
+- No production branch ref has been moved and no database/schema/auth/environment changes have been made.
+
+## Initial architecture inventory (verified entry points)
+- Next.js `16.3.5`, React `19.1.0`.
+- Root layout and shared styles: `app/layout.js`, `app/globals.css`, `app/ui.css`, `app/device-responsive.css`, `app/design-system.css`.
+- Shared application header and account preview: `app/components/AppHeader.js`, `app/components/AppHeader.css`.
+- Loading/navigation primitives: `app/components/ui/Loaders.js`, `app/components/NavigationProgress.js`.
+- Confirmed dashboard routes: `/dashboard`, `/dashboard/students`, `/dashboard/classes`, `/dashboard/educational-records`, `/dashboard/teacher-attendance`, `/dashboard/accounts`, `/dashboard/activities`, `/dashboard/monitoring`, `/dashboard/guardian`.
+- Route-level authorization remains in the existing page entry points. The new navigation groups mirror the role-specific dashboard module map and do not change route guards.
+
+## Daily educational evaluation
+- Entry/data orchestration: `app/dashboard/daily-evaluations/DailyEvaluationsClient.js`.
+- Current input component: `app/dashboard/daily-evaluations/EvaluationEntry.js`.
+- Input styles: `app/dashboard/daily-evaluations/evaluation-entry.css`.
+- Existing criteria and scoring are retained: 2, 1, 0, and excused; the existing prayer applicability behavior is unchanged.
+- Existing IndexedDB draft persistence, offline operation queue, batch API request, and sync notification flow were not modified.
+- Existing single-student entry remains available. A new optional whole-class grid provides direct score controls for every visible student, avoiding repeated next-student navigation on desktop. Search and the incomplete-only filter apply to both views.
+- The current single-student flow requires one direct selection per applicable criterion, plus student navigation; the whole-class grid removes the repeated navigation step. Existing class-wide fill and per-criterion bulk actions remain in place.
+
+## Export integrity — protected areas
+- `lib/exportUtils.js` is protected and was not modified. It contains the ExcelJS workbook construction, worksheet layout, formatting, and download implementation.
+- `app/dashboard/daily-evaluations/DailyEvaluationsClient.js` contains the existing export payload construction and `exportWorkbook` call; those sections were not modified.
+- The daily evaluation PDF/print path uses `window.print()` and print rules in `app/dashboard/daily-evaluations/page.css`; these were not modified.
+- Package dependencies include `exceljs`, `xlsx`, `jspdf`, and `html2canvas`. Other export call sites still require a complete repository-wide inventory before the export audit can be marked complete.
+- The new shared visual stylesheet and new rapid-entry styles are scoped to `@media screen` so they do not override print rendering.
+
+## Changes on the redesign branch so far
+- Added `app/awn-visual-refresh.css` for centralized screen-only visual tokens and cross-page presentation.
+- Loaded the stylesheet from `app/layout.js`.
+- Added a role-aware navigation drawer to the shared header, using existing dashboard route destinations and role groups.
+- Added an optional whole-class quick-entry view to the existing evaluation component.
+- No export generator, API route, Supabase schema, RLS policy, authentication, service worker, offline store, or calculation logic has been changed.
+
+## Verification status
+- GitHub Actions build run `53216409264` completed successfully for commit `ccd0c78740f4aad9453c296fa1351fa088bf32e3`.
+- That successful build preceded the later shared-header navigation changes. The latest branch head still needs its own successful build result.
+- The latest Vercel status was pending at the time of this note. No live deployment has been declared.
+- Full page-by-page visual QA on phone/tablet/desktop, complete export inventory, export-output comparison, and offline/sync regression testing remain outstanding.
