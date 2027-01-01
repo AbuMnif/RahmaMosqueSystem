@@ -43,5 +43,10 @@
 ## Verification status
 - GitHub Actions build run `53216409264` completed successfully for commit `ccd0c78740f4aad9453c296fa1351fa088bf32e3`.
 - That successful build preceded the later shared-header navigation changes. The latest branch head still needs its own successful build result.
-- The latest Vercel status was pending at the time of this note. No live deployment has been declared.
-- Full page-by-page visual QA on phone/tablet/desktop, complete export inventory, export-output comparison, and offline/sync regression testing remain outstanding.
+- Latest verified branch head at this update: `3f75db897ebab8ce24bd55906c1375f3c459e4d9`.
+- GitHub Actions run `53217173896` completed successfully, including the Next.js production build step.
+- Vercel reported `success` for the same branch head. This confirms the branch deployment check, not a manual visual QA session.
+- The visual layer now covers the shared app chrome, dashboard, students, classes, educational records, daily evaluation entry, teacher attendance, guardian workspace, activities, accounts, monitoring, student registration, login, public entry page, shared dialogs/toasts, and loading/error states.
+- The daily evaluation quick-entry keeps the existing scoring and save callbacks; it adds a whole-class grid and consistent line-art controls. No quantitative before/after click-count or usability test has yet been performed.
+- No file whose name or role indicates PDF/Excel/export generation was changed in the branch comparison. This is a source-change audit only; binary output equivalence has not been measured.
+- Full page-by-page visual QA on phone/tablet/desktop, full offline/sync regression testing, and before/after export-output comparison remain outstanding.
