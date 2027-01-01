@@ -185,3 +185,71 @@
 }
 @media(prefers-reduced-motion:reduce){.awn-card,.awn-skeleton{animation:none!important;transition:none!important}}
 }
+
+
+@media screen {
+/* Public entry page — same AWN identity as the authenticated workspace. */
+.public-site{--public-green:var(--awn-green);--public-bright:var(--awn-emerald);--public-gold:var(--awn-gold);background:#fff;color:var(--awn-ink)}
+.public-header{position:sticky;top:0;background:rgba(255,255,255,.94);border-bottom-color:#e6ece6;backdrop-filter:blur(16px)}
+.header-inner{min-height:76px}
+.public-brand img{width:52px;height:52px;border-radius:12px}
+.public-nav{gap:clamp(12px,2vw,25px)}
+.public-nav a{font-size:12px;font-weight:650}
+.public-nav a:hover{color:var(--awn-emerald)}
+.header-login{min-height:41px;padding:0 17px;border-radius:11px;background:var(--awn-green);font-size:12px}
+.hero-section{min-height:520px;background:radial-gradient(circle at 12% 30%,rgba(86,132,96,.11),transparent 30%),linear-gradient(125deg,#fff 35%,#f4f8f3)}
+.hero-content{padding-top:clamp(60px,9vw,110px);padding-bottom:clamp(65px,9vw,115px)}
+.hero-label{color:#8b7744;font-size:12px;font-weight:800}
+.hero-text h1{color:#183c2b;font-size:clamp(36px,6vw,64px);line-height:1.45;letter-spacing:-.045em}
+.hero-text h1 span{color:var(--awn-emerald)}
+.hero-text>p{max-width:600px;color:#6d7b70;font-size:15px;line-height:2.1}
+.primary-button,.join-button{min-height:46px;padding:0 21px;border-radius:11px;background:var(--awn-green);font-size:13px}
+.hero-note{color:#839086;font-size:12px}
+.about-section,.programs-section{padding-block:clamp(55px,8vw,90px)}
+.section-heading>span,.rahma-heading>span{color:#a18a53;font-weight:800}
+.section-heading h2,.rahma-heading h2{color:var(--awn-green);letter-spacing:-.035em}
+.section-heading p,.rahma-heading p{color:var(--awn-muted);line-height:2}
+.about-highlight,.rahma-main-card{border:1px solid #e5ece5;border-radius:20px;background:#f8faf7;box-shadow:var(--awn-shadow-sm)}
+.about-highlight h3,.rahma-main-card h3{color:var(--awn-green)}
+.rahma-section{padding-block:clamp(55px,8vw,90px);background:#f7f9f6}
+.rahma-goals article{border-bottom-color:#e5ebe5}
+.rahma-goals article>span{color:#a18a53}
+.rahma-quote{border-radius:18px;background:#173f2d}
+.programs-grid{gap:13px}
+.program-card{border:1px solid #e6ece6;border-radius:17px;background:#fff;box-shadow:var(--awn-shadow-sm);transition:transform .2s var(--awn-ease),box-shadow .2s}
+.program-card:hover{transform:translateY(-3px);box-shadow:var(--awn-shadow)}
+.program-number{color:#a18a53}
+.program-card h3{color:var(--awn-green)}
+.program-card p{color:var(--awn-muted);line-height:1.9}
+.join-section{background:linear-gradient(115deg,#173f2d,#285d43)}
+.join-content h2{letter-spacing:-.03em}
+.public-footer{background:#f8faf7}
+.footer-bottom{border-top-color:#e6ece6;color:#849087}
+@media(max-width:760px){
+ .header-inner{min-height:68px;gap:12px}
+ .public-nav{display:none}
+ .public-brand img{width:44px;height:44px}
+ .hero-section{min-height:440px}
+ .hero-content{padding-block:65px}
+ .hero-text h1{font-size:clamp(34px,9vw,47px)}
+ .hero-text>p{font-size:13px}
+ .about-content,.rahma-content{grid-template-columns:1fr}
+ .programs-grid{grid-template-columns:1fr}
+ .join-content{align-items:flex-start;flex-direction:column;gap:20px}
+ .join-button{width:100%;justify-content:center}
+}
+
+/* Student registration route */
+.new-student-page{background:var(--awn-bg);color:var(--awn-ink)}
+.new-student-header{background:rgba(255,255,255,.95);border-bottom-color:#e5ebe5}
+.new-student-heading h1{color:var(--awn-green);letter-spacing:-.03em}
+.new-student-heading>span{color:#9a8651}
+.new-student-section{border-color:#e5ebe5;border-radius:18px;box-shadow:var(--awn-shadow-sm)}
+.new-student-section h2{border-bottom-color:#edf1ed;color:var(--awn-green)}
+.new-student-form input:not([type=radio]),.new-student-form select,.new-student-form textarea{border-color:#dfe7df;border-radius:10px}
+.new-student-form input:focus,.new-student-form select:focus,.new-student-form textarea:focus{border-color:#7da589;box-shadow:0 0 0 3px rgba(72,125,87,.1)}
+.new-student-actions button,.registration-actions button{border-radius:11px;background:var(--awn-green)}
+.registration-card{border-color:#e3ebe3;border-top-color:var(--awn-green);border-radius:17px;box-shadow:var(--awn-shadow-sm)}
+.registration-data-grid>div{border-color:#e9efea;border-radius:10px;background:#fafcf9}
+@media(prefers-reduced-motion:reduce){.program-card{transition:none!important}.program-card:hover{transform:none}}
+}
