@@ -198,7 +198,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
               const target = preview.active ? (href === "/dashboard" ? preview.homeHref : preview.linkFor?.(href)) : href;
               if (!target) return null;
               const active = pathname === target || (target !== "/dashboard" && pathname.startsWith(target + "/"));
-              return <a key={label+"-"+index} href={target} className={active ? "is-active" : ""} aria-current={active ? "page" : undefined} onClick={() => setNavOpen(false)}>
+              return <a key={label+"-"+index} href={target} className={active ? "is-active" : ""} aria-current={active ? "page" : undefined} aria-label={label} title={navCollapsed ? label : undefined} onClick={() => setNavOpen(false)}>
                 <span className="awn-nav-link-mark" aria-hidden="true"/>
                 <strong>{label}</strong>
                 <span className="awn-nav-link-arrow" aria-hidden="true">‹</span>
