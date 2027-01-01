@@ -12,6 +12,35 @@ import { Skeleton, Spinner } from "./ui/Loaders";
 const roleNames = { admin: "مدير النظام", supervisor: "المشرف", platform_supervisor: "مشرف المنصة", teacher: "المعلم", guardian: "ولي الأمر" };
 const PREVIEW_ROLES = ["admin", "supervisor", "platform_supervisor"];
 
+const NAV_GROUPS = {
+  admin: [
+    { label:"الرئيسية", items:[["لوحة التحكم","/dashboard"]] },
+    { label:"الإدارة", items:[["إدارة الطلاب","/dashboard/students"],["الحلقات والمعلمون","/dashboard/classes"],["إدارة الحسابات","/dashboard/accounts"]] },
+    { label:"التعليم", items:[["السجلات التعليمية","/dashboard/educational-records"],["تحضير المعلمين","/dashboard/teacher-attendance"]] },
+    { label:"الأنشطة", items:[["الأنشطة والموافقات","/dashboard/activities"]] },
+    { label:"الإشراف", items:[["مركز المراقبة والتحليلات","/dashboard/monitoring"]] }
+  ],
+  supervisor: [
+    { label:"الرئيسية", items:[["لوحة التحكم","/dashboard"]] },
+    { label:"المتابعة", items:[["متابعة الطلاب","/dashboard/students"],["السجلات التعليمية","/dashboard/educational-records"],["تحضير المعلمين","/dashboard/teacher-attendance"]] },
+    { label:"الأنشطة", items:[["الأنشطة والموافقات","/dashboard/activities"]] }
+  ],
+  platform_supervisor: [
+    { label:"الرئيسية", items:[["لوحة التحكم","/dashboard"]] },
+    { label:"الإدارة", items:[["إدارة الطلاب","/dashboard/students"],["الحلقات والمعلمون","/dashboard/classes"],["إدارة الحسابات","/dashboard/accounts"]] },
+    { label:"الاطلاع", items:[["السجلات التعليمية","/dashboard/educational-records"],["الأنشطة والموافقات","/dashboard/activities"]] },
+    { label:"الإشراف", items:[["مركز المراقبة والتحليلات","/dashboard/monitoring"]] }
+  ],
+  teacher: [
+    { label:"الرئيسية", items:[["لوحة التحكم","/dashboard"]] },
+    { label:"التعليم", items:[["إدارة الطلاب","/dashboard/students"],["السجل التعليمي","/dashboard/educational-records"]] }
+  ],
+  guardian: [
+    { label:"مساحة ولي الأمر", items:[["أبنائي","/dashboard/guardian"],["موافقات الأنشطة","/dashboard/guardian"]] }
+  ]
+};
+
+
 // قائمة العين: حسابات فعلية نشطة من قاعدة البيانات (معلمون/أولياء أمور) للمعاينة بوضع القراءة فقط.
 function PreviewMenu({ onClose, currentId }) {
   const [role, setRole] = useState("teacher");
@@ -81,6 +110,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   const preview = usePreview();
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   useEffect(() => {
     const open = () => setMenuOpen(true);
     window.addEventListener("awn:open-preview-menu", open);
@@ -94,6 +124,8 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   const displayBack = preview.active ? (typeof showBack === "boolean" ? showBack : false) : (typeof showBack === "boolean" ? showBack : pathname !== "/dashboard");
   const fullName = user?.full_name || "مستخدم";
   const roleLabel = roleNames[user?.role] || "مستخدم";
+  const navProfile = preview.active ? profile : user;
+  const navGroups = NAV_GROUPS[navProfile?.role] || [];
 
   async function logout() {
     if (loggingOut) return;
@@ -123,6 +155,10 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
         <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" width="44" height="44" decoding="async" />
         <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>
       </a>
+      <button type="button" className="awn-appbar-nav-trigger" onClick={() => setNavOpen(true)} aria-haspopup="dialog" aria-expanded={navOpen} aria-controls="awn-navigation-drawer" aria-label="فتح قائمة الأقسام">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <span>الأقسام</span>
+      </button>
       <div className="awn-appbar-user" aria-label="الحساب الحالي">
         <span className="awn-appbar-avatar" aria-hidden="true">{fullName.trim().charAt(0)}</span>
         <span className="awn-appbar-meta"><strong title={fullName}>{fullName}</strong><small>{roleLabel}</small></span>
@@ -137,6 +173,30 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
         </button>
       </div>
     </div>
+    {navOpen && <div className="awn-nav-layer" role="presentation" onMouseDown={() => setNavOpen(false)}>
+      <aside className="awn-nav-drawer" id="awn-navigation-drawer" role="dialog" aria-modal="true" aria-label="قائمة أقسام منظومة عَون" dir="rtl" onMouseDown={e => e.stopPropagation()}>
+        <header className="awn-nav-drawer-head">
+          <div><small>مساحة العمل</small><strong>تنقّل عَون</strong><span>{roleNames[navProfile?.role] || "مستخدم"}</span></div>
+          <button type="button" className="awn-icon-btn" onClick={() => setNavOpen(false)} aria-label="إغلاق القائمة"><CloseIcon size={19}/></button>
+        </header>
+        <nav className="awn-nav-drawer-links" aria-label="الأقسام المتاحة">
+          {navGroups.map(group => <section className="awn-nav-group" key={group.label}>
+            <small>{group.label}</small>
+            {group.items.map(([label,href],index) => {
+              const target = preview.active ? (href === "/dashboard" ? preview.homeHref : preview.linkFor?.(href)) : href;
+              if (!target) return null;
+              const active = pathname === target || (target !== "/dashboard" && pathname.startsWith(target + "/"));
+              return <a key={label+"-"+index} href={target} className={active ? "is-active" : ""} aria-current={active ? "page" : undefined} onClick={() => setNavOpen(false)}>
+                <span className="awn-nav-link-mark" aria-hidden="true"/>
+                <strong>{label}</strong>
+                <span className="awn-nav-link-arrow" aria-hidden="true">‹</span>
+              </a>;
+            })}
+          </section>)}
+        </nav>
+        <footer className="awn-nav-drawer-foot"><span>منظومة عَون الإدارية</span><small>مسجد التراحم · مدينة الشعب</small></footer>
+      </aside>
+    </div>}
     {menuOpen && <PreviewMenu onClose={() => setMenuOpen(false)} currentId={preview.active ? preview.target?.id : null} />}
   </header>;
 }
