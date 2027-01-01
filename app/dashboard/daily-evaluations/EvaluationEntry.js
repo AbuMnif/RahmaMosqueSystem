@@ -55,7 +55,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
       <div className="ee-overview-copy"><span className="ee-eyebrow">تقدم الحلقة</span><strong>{done}<i> / {roster.length}</i></strong><small>طالب اكتمل تقييمه</small></div>
       <div className="ee-progress-track"><span style={{width:(roster.length ? done / roster.length * 100 : 0)+"%"}} /></div>
       <div className="ee-overview-actions">
-        <button type="button" className="ee-soft-action" disabled={disabled || done === roster.length} onClick={onFillEmpty}>✦ تعبئة الفراغات</button>
+        <button type="button" className="ee-soft-action" disabled={disabled || done === roster.length} onClick={onFillEmpty}><LineIcon type="excellent"/> تعبئة الفراغات</button>
         {canUndo && <button type="button" className="ee-undo" onClick={onUndo}>تراجع</button>}
       </div>
     </div>
@@ -81,7 +81,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
     {student ? <article className="ee-student-card" key={student.id}>
       <header className="ee-student-heading">
         <div className="ee-avatar">{nameOf(student).trim().charAt(0) || "ط"}</div>
-        <div className="ee-student-name"><span>تقييم الطالب</span><strong>{nameOf(student)}</strong><small>{missing(student) ? "باقي "+missing(student)+" معايير" : "اكتمل التقييم ✓"}</small></div>
+        <div className="ee-student-name"><span>تقييم الطالب</span><strong>{nameOf(student)}</strong><small>{missing(student) ? "باقي "+missing(student)+" معايير" : "اكتمل التقييم"}</small></div>
         <div className="ee-ring" style={{"--ee-progress":progress+"%"}}><strong>{Math.round(progress)}%</strong></div>
       </header>
       <div className="ee-criteria-grid">
@@ -99,7 +99,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
         })}
       </div>
       <footer className="ee-card-footer"><span>{completed} من {activeCriteria.length} معايير مكتملة</span><div className="ee-mini-track"><span style={{width:progress+"%"}}/></div></footer>
-    </article> : <div className="ee-empty"><span>✦</span><strong>{onlyMissing ? "رائع! لا يوجد تقييم ناقص" : "لا يوجد طلاب مطابقون"}</strong><small>{onlyMissing ? "جميع الطلاب أكملوا معايير هذا اليوم." : "جرّب تغيير البحث أو الحلقة."}</small></div>}
+    </article> : <div className="ee-empty"><span className="ee-empty-mark"><LineIcon type="excellent"/></span><strong>{onlyMissing ? "رائع! لا يوجد تقييم ناقص" : "لا يوجد طلاب مطابقون"}</strong><small>{onlyMissing ? "جميع الطلاب أكملوا معايير هذا اليوم." : "جرّب تغيير البحث أو الحلقة."}</small></div>}
     <div className="ee-bottom-nav">
       <button type="button" className="ee-previous" disabled={!student || shown.length<2} onClick={()=>move(-1)}>السابق</button>
       <div className="ee-dots">{shown.slice(Math.max(0,index-2),Math.min(shown.length,index+3)).map((s,i)=><button key={s.id} type="button" aria-label={nameOf(s)} className={s.id===student?.id?"is-current":""} onClick={()=>setActiveId(s.id)}/>)}</div>
