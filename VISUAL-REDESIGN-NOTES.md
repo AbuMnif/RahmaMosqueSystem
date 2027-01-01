@@ -50,7 +50,7 @@
 - The visual layer now covers the shared app chrome, dashboard, students, classes, educational records, daily evaluation entry, teacher attendance, guardian workspace, activities, accounts, monitoring, student registration, login, public entry page, shared dialogs/toasts, and loading/error states.
 - The daily evaluation quick-entry keeps the existing scoring and save callbacks; it adds a whole-class grid and consistent line-art controls. No quantitative before/after click-count or usability test has yet been performed.
 - No file whose name or role indicates PDF/Excel/export generation was changed in the branch comparison. This is a source-change audit only; binary output equivalence has not been measured.
-- Full page-by-page visual QA on phone/tablet/desktop, full offline/sync regression testing, and before/after export-output comparison remain outstanding.
+- Full page-by-page visual QA on phone/tablet/desktop, real-device PWA/offline shell and resync regression, and before/after export-output comparison remain outstanding. The existing offline-sync engine suite has since been added to branch CI and passed.
 
 
 ## Continued implementation — collapsible navigation
@@ -72,3 +72,9 @@
 - A Vercel preview hostname was identified from the deployment feedback check, but this environment could not open the preview page for visual inspection. No claim of manual browser QA is made.
 - Remaining: role-by-role visual walkthrough on real device sizes, offline/PWA queue and resync regression, hands-on evaluation flow test, and safe fixture-based PDF/Excel output comparison.
 - Exact Git blob SHA comparisons against `main` confirm no changes to `lib/exportUtils.js`, the daily-evaluation client and print stylesheet, teacher-attendance client and print stylesheet, `lib/educationalOfflineStore.js`, `public/educational-sw.js`, `lib/previewAccess.js`, `lib/offlineSync.js`, or `lib/offlineSyncEngine.js`.
+
+
+## Automated regression CI
+- Updated `.github/workflows/educational-offline-build.yml` to run `npm test` before `npm run build` on redesign branches and pull requests to `main`.
+- The suite contains 18 offline-sync scenarios covering offline queue retention, automatic sync, duplicate prevention, retries/backoff, timeout, independent and ordered operations, 401/403 handling, conflicts, legacy operations, and query behavior.
+- Run `53217792558` on commit `607fd31a3c020789426dc93e0a874e5650daa945`: offline-sync regression tests passed; Next.js production build passed; Vercel check passed.
