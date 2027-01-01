@@ -111,6 +111,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   const [loggingOut, setLoggingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [navCollapsed, setNavCollapsed] = useState(false);
   useEffect(() => {
     const open = () => setMenuOpen(true);
     window.addEventListener("awn:open-preview-menu", open);
@@ -180,10 +181,15 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
       </div>
     </div>
     {navOpen && <div className="awn-nav-layer" role="presentation" onMouseDown={() => setNavOpen(false)}>
-      <aside className="awn-nav-drawer" id="awn-navigation-drawer" role="dialog" aria-modal="true" aria-label="قائمة أقسام منظومة عَون" dir="rtl" onMouseDown={e => e.stopPropagation()}>
+      <aside className={"awn-nav-drawer" + (navCollapsed ? " is-collapsed" : "")} id="awn-navigation-drawer" role="dialog" aria-modal="true" aria-label="قائمة أقسام منظومة عَون" dir="rtl" onMouseDown={e => e.stopPropagation()}>
         <header className="awn-nav-drawer-head">
-          <div><small>مساحة العمل</small><strong>تنقّل عَون</strong><span>{roleNames[navProfile?.role] || "مستخدم"}</span></div>
-          <button type="button" className="awn-icon-btn" onClick={() => setNavOpen(false)} aria-label="إغلاق القائمة"><CloseIcon size={19}/></button>
+          <div><small>مساحة العمل</small><strong>تنقّل عَون</strong><span>{roleNames[navProfile?.role] || "مستخدم"}</span><b className="awn-nav-mini-brand" aria-hidden="true">عَون</b></div>
+          <div className="awn-nav-head-actions">
+            <button type="button" className="awn-nav-collapse" onClick={() => setNavCollapsed(v => !v)} aria-label={navCollapsed ? "توسيع القائمة" : "طي القائمة"} aria-expanded={!navCollapsed} title={navCollapsed ? "توسيع القائمة" : "طي القائمة"}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={navCollapsed ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"}/></svg>
+            </button>
+            <button type="button" className="awn-icon-btn" onClick={() => setNavOpen(false)} aria-label="إغلاق القائمة"><CloseIcon size={19}/></button>
+          </div>
         </header>
         <nav className="awn-nav-drawer-links" aria-label="الأقسام المتاحة">
           {navGroups.map(group => <section className="awn-nav-group" key={group.label}>
