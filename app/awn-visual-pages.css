@@ -100,3 +100,88 @@
  .module-card:hover,.module-card-bottom a:hover{transform:none}
 }
 }
+
+
+@media screen {
+/* Accounts workspace */
+.awn-page{min-height:100vh;background:var(--awn-bg);color:var(--awn-ink)}
+.awn-wrap{padding-bottom:48px}
+.awn-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:23px}
+.awn-heading>div{min-width:0}
+.awn-heading small{color:var(--awn-muted);font-size:.76rem;font-weight:700}
+.awn-heading h1{margin:5px 0;color:var(--awn-green);font-size:clamp(1.55rem,1.1rem + 1.4vw,2rem);letter-spacing:-.03em}
+.awn-heading p{margin:0;color:var(--awn-muted);font-size:.84rem;line-height:1.8}
+.awn-info,.awn-error,.awn-success{padding:12px 15px;border-radius:12px;font-size:.84rem;line-height:1.8}
+.awn-info{border:1px solid #dce7e0;background:#f2f6f2;color:#4d6755}
+.awn-error{border:1px solid #f0d1cb;background:#fff5f2;color:#963e31}
+.awn-success{border:1px solid #d4e6d7;background:#f0f7f0;color:#286341}
+.awn-form,.awn-credentials{margin:18px 0;padding:22px;border:1px solid #e5ebe5;border-radius:18px;background:#fff;box-shadow:var(--awn-shadow-sm)}
+.awn-form h2{margin:0 0 17px;color:var(--awn-green);font-size:1.05rem}
+.awn-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.awn-fields label{display:grid;gap:7px;color:#536459;font-size:.8rem;font-weight:700}
+.awn-primary,.awn-secondary,.awn-credentials-actions button,.awn-actions button{min-height:42px;padding:0 15px;border:1px solid #dce6dd;border-radius:10px;background:#edf4ee;color:var(--awn-green);font:inherit;font-size:.8rem;font-weight:750;cursor:pointer}
+.awn-primary{margin-top:16px;border-color:var(--awn-green);background:var(--awn-green);color:#fff}
+.awn-primary:hover:not(:disabled){background:#245b42}
+.awn-list-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:30px 0 12px}
+.awn-list-heading h2{margin:0;color:var(--awn-green);font-size:1.1rem}
+.awn-list-heading span,.awn-muted{color:var(--awn-muted);font-size:.76rem}
+.awn-search{margin-bottom:13px}
+.awn-list{display:grid;gap:10px}
+.awn-card{padding:17px 18px;border:1px solid #e5ebe5;border-radius:15px;background:#fff;box-shadow:var(--awn-shadow-sm);transition:border-color .18s,box-shadow .18s}
+.awn-card:hover{border-color:#d0ded2;box-shadow:var(--awn-shadow)}
+.awn-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.awn-card-head h3{margin:0 0 5px;color:#2b4131;font-size:.95rem}
+.awn-badge{display:inline-flex;align-items:center;min-height:25px;padding:0 9px;border-radius:20px;font-size:.68rem;font-weight:800}
+.awn-badge.active{background:#edf5ee;color:#286542}
+.awn-badge.inactive{background:#f8efed;color:#995145}
+.awn-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.awn-actions input{flex:1 1 180px!important}
+.awn-credentials-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.awn-credentials-head small{color:#548064;font-size:.72rem}
+.awn-credentials-head h2{margin:4px 0;color:var(--awn-green);font-size:1rem}
+.awn-credentials-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:15px}
+.awn-credentials-grid>div{display:grid;gap:5px;padding:11px;border:1px solid #edf1ed;border-radius:11px;background:#fafcf9}
+.awn-credentials-grid span,.awn-credentials-note{color:var(--awn-muted);font-size:.72rem}
+.awn-credentials-grid strong{overflow-wrap:anywhere;color:#2c4132;font-size:.84rem}
+.awn-credentials-note{line-height:1.8}
+.awn-credentials-actions{display:flex;gap:8px;flex-wrap:wrap}
+.awn-credentials-close{width:36px;height:36px;border:0;border-radius:10px;background:#f3f6f2;color:#6c7c70;font-size:1.2rem;cursor:pointer}
+.awn-empty{padding:26px;border:1px dashed #dce6dd;border-radius:14px;background:#fafcf9;color:var(--awn-muted);text-align:center;font-size:.84rem}
+
+/* Monitoring workspace */
+.awn-monitoring{min-height:100vh;padding:24px clamp(14px,3vw,30px) 50px;background:var(--awn-bg);color:var(--awn-ink)}
+.awn-monitoring-heading{margin:0 auto 22px;max-width:1220px;padding:20px 22px;border:1px solid #e5ebe5;border-radius:18px;background:#fff;box-shadow:var(--awn-shadow-sm)}
+.awn-monitoring-kicker{color:#9a8651;font-weight:800}
+.awn-monitoring-heading h1{color:var(--awn-green);letter-spacing:-.03em}
+.awn-monitoring-heading p{line-height:1.8}
+.awn-monitoring-heading>button{min-height:42px;border-radius:11px;background:var(--awn-green)}
+.awn-monitoring-toolbar,.awn-monitoring-stats,.awn-monitoring-tabs,.awn-monitoring-list,.awn-monitoring-table-wrap,.awn-monitoring-footer{max-width:1220px;margin-inline:auto}
+.awn-monitoring-toolbar{margin-top:16px}
+.awn-monitoring-toolbar input,.awn-monitoring-toolbar select{border-radius:11px}
+.awn-monitoring-stats article{border-radius:15px;box-shadow:var(--awn-shadow-sm)}
+.awn-monitoring-stats strong{color:var(--awn-green)}
+.awn-monitoring-tabs button{border-radius:10px;transition:background .16s,border-color .16s,color .16s}
+.awn-monitoring-tabs button.active{background:var(--awn-green);border-color:var(--awn-green)}
+.awn-monitoring-list,.awn-monitoring-table-wrap{border-color:#e5ebe5;border-radius:15px;box-shadow:var(--awn-shadow-sm)}
+.awn-monitoring-table-wrap th{background:#f5f8f4}
+.awn-monitoring-alert{border-radius:12px}
+.awn-monitoring-empty{padding:35px 20px}
+
+/* Loading and route error states */
+.awn-route-state{min-height:calc(100svh - 64px);padding:28px 18px;background:radial-gradient(circle at 50% 20%,rgba(80,129,91,.08),transparent 38%),var(--awn-bg)}
+.awn-route-state>div{width:min(460px,100%);padding:30px 24px;border:1px solid #e5ebe5;border-radius:20px;background:#fff;box-shadow:var(--awn-shadow-sm)}
+.awn-route-state h1{color:var(--awn-green);font-size:1.3rem}
+.awn-route-state p{color:var(--awn-muted);line-height:1.9}
+.awn-skeleton{background:linear-gradient(100deg,#edf1ed 20%,#f7f9f6 40%,#edf1ed 60%);background-size:220% 100%;animation:awn-skeleton-shimmer 1.45s ease-in-out infinite}
+@keyframes awn-skeleton-shimmer{to{background-position-x:-220%}}
+@media(max-width:650px){
+ .awn-heading{align-items:flex-start;flex-direction:column}
+ .awn-fields,.awn-credentials-grid{grid-template-columns:1fr}
+ .awn-form,.awn-credentials{padding:17px}
+ .awn-actions{align-items:stretch;flex-direction:column}
+ .awn-actions>*{width:100%}
+ .awn-monitoring{padding-inline:14px}
+ .awn-monitoring-heading{padding:17px}
+}
+@media(prefers-reduced-motion:reduce){.awn-card,.awn-skeleton{animation:none!important;transition:none!important}}
+}
