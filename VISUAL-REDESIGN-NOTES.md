@@ -43,7 +43,7 @@
 ## Verification status
 - GitHub Actions build run `53216409264` completed successfully for commit `ccd0c78740f4aad9453c296fa1351fa088bf32e3`.
 - That successful build preceded the later shared-header navigation changes. The latest branch head still needs its own successful build result.
-- Latest verified branch head at this update: `52bd492f25e96945919a16612e7b5e9dbda312f4`.
+- Latest verified branch head at this update: `067a5811f0cf7c6b2413eb1ac3e59b9d472a5312`.
 - GitHub Actions run `53217596804` completed successfully for the keyboard-accessibility code change (`9bb0b94d2f480ba6f215a7846ab0d44b076a8cb9`), including the Next.js production build step.
 - GitHub Actions run `53217603923` completed successfully for the latest branch head, including the Next.js production build step.
 - Vercel reported `success` for the latest branch head. This confirms the branch deployment check, not a manual visual QA session.
@@ -78,3 +78,12 @@
 - Updated `.github/workflows/educational-offline-build.yml` to run `npm test` before `npm run build` on redesign branches and pull requests to `main`.
 - The suite contains 18 offline-sync scenarios covering offline queue retention, automatic sync, duplicate prevention, retries/backoff, timeout, independent and ordered operations, 401/403 handling, conflicts, legacy operations, and query behavior.
 - Run `53217792558` on commit `607fd31a3c020789426dc93e0a874e5650daa945`: offline-sync regression tests passed; Next.js production build passed; Vercel check passed.
+
+
+## Latest navigation and regression update — 2027-01-02
+- Collapsed desktop navigation now exposes accessible names/tooltips for icon-only links; mobile opening focuses the first visible drawer control (the collapse control is hidden on mobile), Tab/Shift+Tab stay in the dialog, Escape closes it, and focus returns to the trigger.
+- Guardian navigation has one destination for the combined children/activities workspace, avoiding two active links pointing to the same route.
+- Role-route review compared the new navigation groups with existing page-level guards for admin, supervisor, platform supervisor, teacher, and guardian. The groups expose only destinations already allowed by those page guards; no route guard or authorization code was changed.
+- Commit `88599fbd3ef5d448386d30171e4f549d406b7d84`: offline-sync tests and Next.js build passed; Vercel check passed.
+- Latest code commit `067a5811f0cf7c6b2413eb1ac3e59b9d472a5312`: offline-sync tests and Next.js build passed (run `53217948982`); Vercel check passed.
+- Visual QA on the live preview is still not possible from this execution environment, so device-level visual checks remain open.
