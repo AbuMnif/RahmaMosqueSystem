@@ -58,3 +58,5 @@
 - The control has accessible labels and reduced-motion-compatible transitions.
 - Files changed for this addition: `app/components/AppHeader.js` and `app/components/AppHeader.css`.
 - This is a presentation/navigation affordance only; route destinations and role filtering are unchanged.
+
+- Navigation keyboard accessibility refinement: opening the drawer moves focus into it, Tab/Shift+Tab remain within the modal drawer, Escape closes it, and focus returns to the trigger. The existing role-based link filtering and destinations are unchanged.
