@@ -2,6 +2,7 @@ import "./globals.css";
 import "./device-responsive.css";
 import "./ui.css";
 import "./design-system.css";
+import "./awn-visual-refresh.css";
 import RemoveOfflineSupport from "./components/RemoveOfflineSupport";
 import EducationalServiceWorker from "./components/EducationalServiceWorker";
 import AppUIProvider from "./components/AppUIProvider";
