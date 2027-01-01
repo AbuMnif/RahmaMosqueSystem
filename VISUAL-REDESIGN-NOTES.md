@@ -43,7 +43,7 @@
 ## Verification status
 - GitHub Actions build run `53216409264` completed successfully for commit `ccd0c78740f4aad9453c296fa1351fa088bf32e3`.
 - That successful build preceded the later shared-header navigation changes. The latest branch head still needs its own successful build result.
-- Latest verified branch head at this update: `360a55b9fdbed18aa4d93d1f08c656f85fa046c1`.
+- Latest verified branch head at this update: `52bd492f25e96945919a16612e7b5e9dbda312f4`.
 - GitHub Actions run `53217596804` completed successfully for the keyboard-accessibility code change (`9bb0b94d2f480ba6f215a7846ab0d44b076a8cb9`), including the Next.js production build step.
 - GitHub Actions run `53217603923` completed successfully for the latest branch head, including the Next.js production build step.
 - Vercel reported `success` for the latest branch head. This confirms the branch deployment check, not a manual visual QA session.
@@ -67,6 +67,8 @@
 - The desktop navigation drawer now has keyboard focus handling: focus moves inside on open, Tab/Shift+Tab are trapped in the dialog, Escape closes it, and focus returns to the trigger.
 - The new shared and page-level visual stylesheets are wrapped in `@media screen`; existing print rendering rules remain in their original page stylesheet.
 - Confirmed by source comparison that `lib/exportUtils.js`, `DailyEvaluationsClient.js`, `TeacherAttendanceClient.js`, and both related page CSS files have no changes relative to `main`. The export generator and payload sources remain untouched. Actual binary export output comparison has not been performed.
-- Latest branch head `360a55b9fdbed18aa4d93d1f08c656f85fa046c1`: GitHub Actions build successful (run `53217603923`) and Vercel check successful.
+- Commit `360a55b9fdbed18aa4d93d1f08c656f85fa046c1`: GitHub Actions build successful (run `53217603923`) and Vercel check successful.
+- Latest branch head `52bd492f25e96945919a16612e7b5e9dbda312f4`: GitHub Actions build successful (run `53217683062`, including the Next.js production build step) and Vercel check successful.
 - A Vercel preview hostname was identified from the deployment feedback check, but this environment could not open the preview page for visual inspection. No claim of manual browser QA is made.
 - Remaining: role-by-role visual walkthrough on real device sizes, offline/PWA queue and resync regression, hands-on evaluation flow test, and safe fixture-based PDF/Excel output comparison.
+- Exact Git blob SHA comparisons against `main` confirm no changes to `lib/exportUtils.js`, the daily-evaluation client and print stylesheet, teacher-attendance client and print stylesheet, `lib/educationalOfflineStore.js`, `public/educational-sw.js`, `lib/previewAccess.js`, `lib/offlineSync.js`, or `lib/offlineSyncEngine.js`.
