@@ -116,6 +116,12 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
     window.addEventListener("awn:open-preview-menu", open);
     return () => window.removeEventListener("awn:open-preview-menu", open);
   }, []);
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKeyDown = event => { if (event.key === "Escape") setNavOpen(false); };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [navOpen]);
 
   // أثناء المعاينة تبقى هوية الجلسة الفعلية (المدير) هي المعروضة في الهيدر.
   const user = preview.active ? preview.actor : profile;
