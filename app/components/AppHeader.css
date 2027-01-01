@@ -88,3 +88,44 @@ body:has(.awn-appbar) .awn-pm-search input{all:unset;box-sizing:border-box;flex:
 }
 @media(min-width:721px) and (max-width:900px){.awn-appbar-back .awn-back-long{display:none}.awn-appbar-back .awn-back-short{display:inline}.awn-appbar-eye span,.awn-appbar-logout span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.awn-appbar-eye,.awn-appbar-logout{min-width:44px;padding:0 10px}}
 @media(max-width:360px){.awn-appbar-brand small{display:none}.awn-appbar-brand strong{font-size:.92rem}}
+
+
+@media screen {
+  .awn-appbar-nav-trigger{order:2;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 13px;border:1px solid var(--awn-line-strong);border-radius:12px;background:#f8faf7;color:var(--awn-green);font:inherit;font-size:.82rem;font-weight:750;cursor:pointer;transition:background .18s,border-color .18s,transform .14s}
+  .awn-appbar-nav-trigger:hover{background:var(--awn-green-50);border-color:#b9cbbd}
+  .awn-appbar-nav-trigger:active{transform:scale(.97)}
+  .awn-appbar-user{order:3}
+  .awn-appbar-back{order:4}
+  .awn-appbar-actions{order:5}
+  .awn-nav-layer{position:fixed;inset:0;z-index:180;background:rgba(17,35,25,.38);backdrop-filter:blur(5px);animation:awn-fade .18s ease both}
+  .awn-nav-drawer{position:absolute;inset-block:0;inset-inline-start:0;display:flex;flex-direction:column;width:min(360px,calc(100vw - 28px));max-height:100dvh;padding:calc(18px + env(safe-area-inset-top,0px)) 17px calc(16px + env(safe-area-inset-bottom,0px));overflow:hidden;background:#fbfcf9;border-inline-end:1px solid var(--awn-line);box-shadow:var(--awn-shadow-lg);animation:awn-nav-enter .24s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes awn-nav-enter{from{opacity:.6;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
+  .awn-nav-drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 4px 18px;border-bottom:1px solid var(--awn-line)}
+  .awn-nav-drawer-head>div{display:flex;flex-direction:column;gap:4px}
+  .awn-nav-drawer-head small{color:var(--awn-muted);font-size:.72rem}
+  .awn-nav-drawer-head strong{color:var(--awn-green);font-size:1.22rem;letter-spacing:-.03em}
+  .awn-nav-drawer-head span{color:var(--awn-muted);font-size:.75rem}
+  .awn-nav-drawer-links{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:15px 0}
+  .awn-nav-group{display:grid;gap:4px;margin:0 0 17px}
+  .awn-nav-group>small{padding:0 10px 6px;color:#89958d;font-size:.7rem;font-weight:800}
+  .awn-nav-group>a{display:flex;align-items:center;gap:11px;min-height:47px;padding:0 11px;border:1px solid transparent;border-radius:12px;color:#46564b;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+  .awn-nav-group>a:hover{background:#f0f5f0;color:var(--awn-green)}
+  .awn-nav-group>a.is-active{background:#eaf2eb;border-color:#dce8de;color:var(--awn-green)}
+  .awn-nav-group>a strong{flex:1;font-size:.86rem;font-weight:700}
+  .awn-nav-link-mark{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#b9c8bc}
+  .awn-nav-group>a.is-active .awn-nav-link-mark{background:var(--awn-emerald);box-shadow:0 0 0 4px rgba(47,118,87,.09)}
+  .awn-nav-link-arrow{color:#9aa69d;font-size:1.2rem;line-height:1}
+  .awn-nav-drawer-foot{display:flex;flex-direction:column;gap:4px;padding:14px 10px 0;border-top:1px solid var(--awn-line);color:var(--awn-green);font-size:.75rem;font-weight:700}
+  .awn-nav-drawer-foot small{color:var(--awn-muted);font-size:.68rem;font-weight:400}
+  @media(max-width:720px){
+    .awn-appbar-inner{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand nav actions" "user back back";column-gap:7px}
+    .awn-appbar-nav-trigger{grid-area:nav;min-width:42px;min-height:40px;padding:0 9px;font-size:.75rem}
+    .awn-appbar-nav-trigger svg{width:17px;height:17px}
+    .awn-appbar-user{grid-area:user}
+    .awn-appbar-back{grid-area:back}
+    .awn-appbar-actions{grid-area:actions}
+    .awn-nav-drawer{width:min(350px,88vw);padding-inline:14px}
+  }
+  @media(max-width:360px){.awn-appbar-nav-trigger span{display:none}.awn-appbar-nav-trigger{width:42px;padding:0}}
+  @media(prefers-reduced-motion:reduce){.awn-nav-layer,.awn-nav-drawer{animation:none!important}.awn-appbar-nav-trigger{transition:none!important}}
+}
