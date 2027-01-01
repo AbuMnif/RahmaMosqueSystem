@@ -65,7 +65,7 @@ export default async function HomePage() {
           </nav>
 
           <Link href="/login" className="header-login">
-            Login
+            تسجيل الدخول
           </Link>
         </div>
       </header>
