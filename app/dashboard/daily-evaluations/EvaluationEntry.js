@@ -26,6 +26,7 @@ function LineIcon({type}) {
 
 export default function EvaluationEntry({ criteria, students, roster, nameOf, drafts, disabled, prayerApplicable, onMark, onFillEmpty, canUndo, onUndo }) {
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [viewMode, setViewMode] = useState("focus");
   const [activeId, setActiveId] = useState(students[0]?.id || "");
   const activeCriteria = useMemo(() => criteria.filter(c => c.key !== "prayer" || prayerApplicable), [criteria, prayerApplicable]);
   const missing = student => activeCriteria.filter(c => (drafts[student.id]?.scores?.[c.key] ?? "") === "").length;
@@ -60,8 +61,12 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
     </div>
     <div className="ee-student-tools">
       <div className="ee-student-count"><span className="ee-live-dot"/>{onlyMissing ? "الطلاب غير المكتملين" : "قائمة الطلاب"} <b>{shown.length}</b></div>
-      <button type="button" className={"ee-filter "+(onlyMissing?"is-active":"")} aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>◉ الناقصون فقط</button>
+      <div className="ee-tool-actions">
+        <button type="button" className={"ee-filter "+(onlyMissing?"is-active":"")} aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>الناقصون فقط</button>
+        <button type="button" className={"ee-view-toggle "+(viewMode==="roster"?"is-active":"")} aria-pressed={viewMode==="roster"} onClick={() => setViewMode(v => v==="roster"?"focus":"roster")}>{viewMode==="roster"?"عرض طالب واحد":"عرض الحلقة كاملة"}</button>
+      </div>
     </div>
+    {viewMode === "focus" ? <>
     <div className="ee-student-nav">
       <button type="button" className="ee-nav-arrow" aria-label="الطالب السابق" disabled={shown.length<2} onClick={()=>move(-1)}>‹</button>
       <div className="ee-student-select">
@@ -100,6 +105,27 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
       <div className="ee-dots">{shown.slice(Math.max(0,index-2),Math.min(shown.length,index+3)).map((s,i)=><button key={s.id} type="button" aria-label={nameOf(s)} className={s.id===student?.id?"is-current":""} onClick={()=>setActiveId(s.id)}/>)}</div>
       <button type="button" className="ee-next" disabled={!student || shown.length<2} onClick={()=>move(1)}>التالي</button>
     </div>
+    </> : <div className="ee-roster-grid" aria-label="تقييم جميع طلاب الحلقة">
+      {shown.length ? shown.map(s => <article className="ee-roster-row" key={s.id}>
+        <header className="ee-roster-student">
+          <span className="ee-roster-avatar">{nameOf(s).trim().charAt(0)||"ط"}</span>
+          <span><strong>{nameOf(s)}</strong><small>{missing(s)===0?"اكتمل التقييم":"باقي "+missing(s)+" معايير"}</small></span>
+          <b className={missing(s)===0?"is-complete":""}>{activeCriteria.length-missing(s)}/{activeCriteria.length}</b>
+        </header>
+        <div className="ee-roster-criteria">
+          {criteria.map(c => {
+            const off=disabled||(c.key==="prayer"&&!prayerApplicable);
+            const value=drafts[s.id]?.scores?.[c.key]??"";
+            return <section className={"ee-roster-criterion "+(off?"is-off":"")} key={c.key}>
+              <strong>{c.label}</strong>
+              <div className="ee-roster-options" role="group" aria-label={nameOf(s)+" — "+c.label} onKeyDown={e=>{if(e.key in KEYS){e.preventDefault();onMark(s.id,c.key,KEYS[e.key]);}}}>
+                {OPTIONS.map(option=><button type="button" key={option.value} className={"ee-roster-option ee-"+option.tone} aria-label={nameOf(s)+" — "+c.label+": "+option.label} aria-pressed={String(value)===option.value} disabled={off} onClick={()=>onMark(s.id,c.key,String(value)===option.value?"":option.value)}><span>{option.short}</span></button>)}
+              </div>
+            </section>;
+          })}
+        </div>
+      </article>) : <div className="ee-empty"><strong>لا يوجد طلاب مطابقون</strong><small>جرّب تغيير البحث أو الحلقة.</small></div>}
+    </div>}
     <p className="ee-shortcuts">اختصارات: <kbd>2</kbd> ممتاز <kbd>1</kbd> مقبول <kbd>0</kbd> لم يحقق <kbd>ع</kbd> معذور · الأسهم للتنقل بين الطلاب</p>
   </div>;
 }
