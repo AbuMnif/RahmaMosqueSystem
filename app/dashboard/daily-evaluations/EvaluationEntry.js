@@ -26,6 +26,7 @@ function LineIcon({type}) {
 
 export default function EvaluationEntry({ criteria, students, roster, nameOf, drafts, disabled, prayerApplicable, onMark, onFillEmpty, canUndo, onUndo }) {
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [viewMode, setViewMode] = useState("focus");
   const [activeId, setActiveId] = useState(students[0]?.id || "");
   const activeCriteria = useMemo(() => criteria.filter(c => c.key !== "prayer" || prayerApplicable), [criteria, prayerApplicable]);
   const missing = student => activeCriteria.filter(c => (drafts[student.id]?.scores?.[c.key] ?? "") === "").length;
@@ -54,14 +55,18 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
       <div className="ee-overview-copy"><span className="ee-eyebrow">تقدم الحلقة</span><strong>{done}<i> / {roster.length}</i></strong><small>طالب اكتمل تقييمه</small></div>
       <div className="ee-progress-track"><span style={{width:(roster.length ? done / roster.length * 100 : 0)+"%"}} /></div>
       <div className="ee-overview-actions">
-        <button type="button" className="ee-soft-action" disabled={disabled || done === roster.length} onClick={onFillEmpty}>✦ تعبئة الفراغات</button>
+        <button type="button" className="ee-soft-action" disabled={disabled || done === roster.length} onClick={onFillEmpty}><LineIcon type="excellent"/> تعبئة الفراغات</button>
         {canUndo && <button type="button" className="ee-undo" onClick={onUndo}>تراجع</button>}
       </div>
     </div>
     <div className="ee-student-tools">
       <div className="ee-student-count"><span className="ee-live-dot"/>{onlyMissing ? "الطلاب غير المكتملين" : "قائمة الطلاب"} <b>{shown.length}</b></div>
-      <button type="button" className={"ee-filter "+(onlyMissing?"is-active":"")} aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>◉ الناقصون فقط</button>
+      <div className="ee-tool-actions">
+        <button type="button" className={"ee-filter "+(onlyMissing?"is-active":"")} aria-pressed={onlyMissing} onClick={() => setOnlyMissing(v => !v)}>الناقصون فقط</button>
+        <button type="button" className={"ee-view-toggle "+(viewMode==="roster"?"is-active":"")} aria-pressed={viewMode==="roster"} onClick={() => setViewMode(v => v==="roster"?"focus":"roster")}>{viewMode==="roster"?"عرض طالب واحد":"عرض الحلقة كاملة"}</button>
+      </div>
     </div>
+    {viewMode === "focus" ? <>
     <div className="ee-student-nav">
       <button type="button" className="ee-nav-arrow" aria-label="الطالب السابق" disabled={shown.length<2} onClick={()=>move(-1)}>‹</button>
       <div className="ee-student-select">
@@ -76,7 +81,7 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
     {student ? <article className="ee-student-card" key={student.id}>
       <header className="ee-student-heading">
         <div className="ee-avatar">{nameOf(student).trim().charAt(0) || "ط"}</div>
-        <div className="ee-student-name"><span>تقييم الطالب</span><strong>{nameOf(student)}</strong><small>{missing(student) ? "باقي "+missing(student)+" معايير" : "اكتمل التقييم ✓"}</small></div>
+        <div className="ee-student-name"><span>تقييم الطالب</span><strong>{nameOf(student)}</strong><small>{missing(student) ? "باقي "+missing(student)+" معايير" : "اكتمل التقييم"}</small></div>
         <div className="ee-ring" style={{"--ee-progress":progress+"%"}}><strong>{Math.round(progress)}%</strong></div>
       </header>
       <div className="ee-criteria-grid">
@@ -94,12 +99,33 @@ export default function EvaluationEntry({ criteria, students, roster, nameOf, dr
         })}
       </div>
       <footer className="ee-card-footer"><span>{completed} من {activeCriteria.length} معايير مكتملة</span><div className="ee-mini-track"><span style={{width:progress+"%"}}/></div></footer>
-    </article> : <div className="ee-empty"><span>✦</span><strong>{onlyMissing ? "رائع! لا يوجد تقييم ناقص" : "لا يوجد طلاب مطابقون"}</strong><small>{onlyMissing ? "جميع الطلاب أكملوا معايير هذا اليوم." : "جرّب تغيير البحث أو الحلقة."}</small></div>}
+    </article> : <div className="ee-empty"><span className="ee-empty-mark"><LineIcon type="excellent"/></span><strong>{onlyMissing ? "رائع! لا يوجد تقييم ناقص" : "لا يوجد طلاب مطابقون"}</strong><small>{onlyMissing ? "جميع الطلاب أكملوا معايير هذا اليوم." : "جرّب تغيير البحث أو الحلقة."}</small></div>}
     <div className="ee-bottom-nav">
       <button type="button" className="ee-previous" disabled={!student || shown.length<2} onClick={()=>move(-1)}>السابق</button>
       <div className="ee-dots">{shown.slice(Math.max(0,index-2),Math.min(shown.length,index+3)).map((s,i)=><button key={s.id} type="button" aria-label={nameOf(s)} className={s.id===student?.id?"is-current":""} onClick={()=>setActiveId(s.id)}/>)}</div>
       <button type="button" className="ee-next" disabled={!student || shown.length<2} onClick={()=>move(1)}>التالي</button>
     </div>
+    </> : <div className="ee-roster-grid" aria-label="تقييم جميع طلاب الحلقة">
+      {shown.length ? shown.map(s => <article className="ee-roster-row" key={s.id}>
+        <header className="ee-roster-student">
+          <span className="ee-roster-avatar">{nameOf(s).trim().charAt(0)||"ط"}</span>
+          <span><strong>{nameOf(s)}</strong><small>{missing(s)===0?"اكتمل التقييم":"باقي "+missing(s)+" معايير"}</small></span>
+          <b className={missing(s)===0?"is-complete":""}>{activeCriteria.length-missing(s)}/{activeCriteria.length}</b>
+        </header>
+        <div className="ee-roster-criteria">
+          {criteria.map(c => {
+            const off=disabled||(c.key==="prayer"&&!prayerApplicable);
+            const value=drafts[s.id]?.scores?.[c.key]??"";
+            return <section className={"ee-roster-criterion "+(off?"is-off":"")} key={c.key}>
+              <strong>{c.label}</strong>
+              <div className="ee-roster-options" role="group" aria-label={nameOf(s)+" — "+c.label} onKeyDown={e=>{if(e.key in KEYS){e.preventDefault();onMark(s.id,c.key,KEYS[e.key]);}}}>
+                {OPTIONS.map(option=><button type="button" key={option.value} className={"ee-roster-option ee-"+option.tone} aria-label={nameOf(s)+" — "+c.label+": "+option.label} aria-pressed={String(value)===option.value} disabled={off} onClick={()=>onMark(s.id,c.key,String(value)===option.value?"":option.value)}><span>{option.short}</span></button>)}
+              </div>
+            </section>;
+          })}
+        </div>
+      </article>) : <div className="ee-empty"><strong>لا يوجد طلاب مطابقون</strong><small>جرّب تغيير البحث أو الحلقة.</small></div>}
+    </div>}
     <p className="ee-shortcuts">اختصارات: <kbd>2</kbd> ممتاز <kbd>1</kbd> مقبول <kbd>0</kbd> لم يحقق <kbd>ع</kbd> معذور · الأسهم للتنقل بين الطلاب</p>
   </div>;
 }
