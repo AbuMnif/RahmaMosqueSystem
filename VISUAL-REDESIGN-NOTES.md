@@ -50,3 +50,11 @@
 - The daily evaluation quick-entry keeps the existing scoring and save callbacks; it adds a whole-class grid and consistent line-art controls. No quantitative before/after click-count or usability test has yet been performed.
 - No file whose name or role indicates PDF/Excel/export generation was changed in the branch comparison. This is a source-change audit only; binary output equivalence has not been measured.
 - Full page-by-page visual QA on phone/tablet/desktop, full offline/sync regression testing, and before/after export-output comparison remain outstanding.
+
+
+## Continued implementation — collapsible navigation
+- Added a desktop collapsed/expanded navigation rail state to the shared application header; it retains the role-filtered navigation groups and active-route state.
+- The mobile drawer remains full-width and touch-oriented; the collapse control is hidden on small screens.
+- The control has accessible labels and reduced-motion-compatible transitions.
+- Files changed for this addition: `app/components/AppHeader.js` and `app/components/AppHeader.css`.
+- This is a presentation/navigation affordance only; route destinations and role filtering are unchanged.
