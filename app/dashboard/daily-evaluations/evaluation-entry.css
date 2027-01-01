@@ -25,6 +25,7 @@
 .ee-option-symbol svg{width:20px;height:20px}
 
 
+@media screen {
 /* Whole-class rapid entry view: direct score taps without navigating student by student. */
 .ee-tool-actions{display:flex;align-items:center;gap:7px}
 .ee-view-toggle{min-height:36px;padding:0 12px;border:1px solid #dce7de;border-radius:10px;background:#fff;color:#365b43;font-size:11px;font-weight:800}
@@ -65,3 +66,5 @@
 }
 @media(max-width:380px){.ee-roster-criteria{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.ee-roster-option,.ee-view-toggle{transition:none!important}}
+
+}
