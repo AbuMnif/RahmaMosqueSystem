@@ -43,9 +43,10 @@
 ## Verification status
 - GitHub Actions build run `53216409264` completed successfully for commit `ccd0c78740f4aad9453c296fa1351fa088bf32e3`.
 - That successful build preceded the later shared-header navigation changes. The latest branch head still needs its own successful build result.
-- Latest verified branch head at this update: `3f75db897ebab8ce24bd55906c1375f3c459e4d9`.
-- GitHub Actions run `53217173896` completed successfully, including the Next.js production build step.
-- Vercel reported `success` for the same branch head. This confirms the branch deployment check, not a manual visual QA session.
+- Latest verified branch head at this update: `360a55b9fdbed18aa4d93d1f08c656f85fa046c1`.
+- GitHub Actions run `53217596804` completed successfully for the keyboard-accessibility code change (`9bb0b94d2f480ba6f215a7846ab0d44b076a8cb9`), including the Next.js production build step.
+- GitHub Actions run `53217603923` completed successfully for the latest branch head, including the Next.js production build step.
+- Vercel reported `success` for the latest branch head. This confirms the branch deployment check, not a manual visual QA session.
 - The visual layer now covers the shared app chrome, dashboard, students, classes, educational records, daily evaluation entry, teacher attendance, guardian workspace, activities, accounts, monitoring, student registration, login, public entry page, shared dialogs/toasts, and loading/error states.
 - The daily evaluation quick-entry keeps the existing scoring and save callbacks; it adds a whole-class grid and consistent line-art controls. No quantitative before/after click-count or usability test has yet been performed.
 - No file whose name or role indicates PDF/Excel/export generation was changed in the branch comparison. This is a source-change audit only; binary output equivalence has not been measured.
@@ -60,3 +61,12 @@
 - This is a presentation/navigation affordance only; route destinations and role filtering are unchanged.
 
 - Navigation keyboard accessibility refinement: opening the drawer moves focus into it, Tab/Shift+Tab remain within the modal drawer, Escape closes it, and focus returns to the trigger. The existing role-based link filtering and destinations are unchanged.
+
+
+## Additional verification update — 2027-01-02
+- The desktop navigation drawer now has keyboard focus handling: focus moves inside on open, Tab/Shift+Tab are trapped in the dialog, Escape closes it, and focus returns to the trigger.
+- The new shared and page-level visual stylesheets are wrapped in `@media screen`; existing print rendering rules remain in their original page stylesheet.
+- Confirmed by source comparison that `lib/exportUtils.js`, `DailyEvaluationsClient.js`, `TeacherAttendanceClient.js`, and both related page CSS files have no changes relative to `main`. The export generator and payload sources remain untouched. Actual binary export output comparison has not been performed.
+- Latest branch head `360a55b9fdbed18aa4d93d1f08c656f85fa046c1`: GitHub Actions build successful (run `53217603923`) and Vercel check successful.
+- A Vercel preview hostname was identified from the deployment feedback check, but this environment could not open the preview page for visual inspection. No claim of manual browser QA is made.
+- Remaining: role-by-role visual walkthrough on real device sizes, offline/PWA queue and resync regression, hands-on evaluation flow test, and safe fixture-based PDF/Excel output comparison.
