@@ -123,7 +123,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
     if (!navOpen) return undefined;
     const drawer = navDrawerRef.current;
     const focusable = () => drawer?.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || [];
-    focusable()[0]?.focus({ preventScroll: true });
+    Array.from(focusable()).find(item => item.getClientRects().length > 0)?.focus({ preventScroll: true });
     const onKeyDown = event => {
       if (event.key === "Escape") {
         event.preventDefault();
