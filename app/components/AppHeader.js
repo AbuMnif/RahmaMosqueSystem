@@ -112,6 +112,8 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   const [menuOpen, setMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
+  const navTriggerRef = useRef(null);
+  const navDrawerRef = useRef(null);
   useEffect(() => {
     const open = () => setMenuOpen(true);
     window.addEventListener("awn:open-preview-menu", open);
@@ -119,9 +121,30 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   }, []);
   useEffect(() => {
     if (!navOpen) return undefined;
-    const onKeyDown = event => { if (event.key === "Escape") setNavOpen(false); };
+    const drawer = navDrawerRef.current;
+    const focusable = () => drawer?.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])') || [];
+    focusable()[0]?.focus({ preventScroll: true });
+    const onKeyDown = event => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setNavOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = Array.from(focusable()).filter(item => item.getClientRects().length > 0);
+      if (!items.length) { event.preventDefault(); drawer?.focus(); return; }
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus();
+      }
+    };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      navTriggerRef.current?.focus({ preventScroll: true });
+    };
   }, [navOpen]);
 
   // أثناء المعاينة تبقى هوية الجلسة الفعلية (المدير) هي المعروضة في الهيدر.
@@ -162,7 +185,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
         <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" width="44" height="44" decoding="async" />
         <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>
       </a>
-      <button type="button" className="awn-appbar-nav-trigger" onClick={() => setNavOpen(true)} aria-haspopup="dialog" aria-expanded={navOpen} aria-controls="awn-navigation-drawer" aria-label="فتح قائمة الأقسام">
+      <button type="button" className="awn-appbar-nav-trigger" ref={navTriggerRef} onClick={() => setNavOpen(true)} aria-haspopup="dialog" aria-expanded={navOpen} aria-controls="awn-navigation-drawer" aria-label="فتح قائمة الأقسام">
         <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         <span>الأقسام</span>
       </button>
@@ -181,7 +204,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
       </div>
     </div>
     {navOpen && <div className="awn-nav-layer" role="presentation" onMouseDown={() => setNavOpen(false)}>
-      <aside className={"awn-nav-drawer" + (navCollapsed ? " is-collapsed" : "")} id="awn-navigation-drawer" role="dialog" aria-modal="true" aria-label="قائمة أقسام منظومة عَون" dir="rtl" onMouseDown={e => e.stopPropagation()}>
+      <aside className={"awn-nav-drawer" + (navCollapsed ? " is-collapsed" : "")} id="awn-navigation-drawer" ref={navDrawerRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="قائمة أقسام منظومة عَون" dir="rtl" onMouseDown={e => e.stopPropagation()}>
         <header className="awn-nav-drawer-head">
           <div><small>مساحة العمل</small><strong>تنقّل عَون</strong><span>{roleNames[navProfile?.role] || "مستخدم"}</span><b className="awn-nav-mini-brand" aria-hidden="true">عَون</b></div>
           <div className="awn-nav-head-actions">
