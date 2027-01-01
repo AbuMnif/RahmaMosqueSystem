@@ -36,7 +36,7 @@ const NAV_GROUPS = {
     { label:"التعليم", items:[["إدارة الطلاب","/dashboard/students"],["السجل التعليمي","/dashboard/educational-records"]] }
   ],
   guardian: [
-    { label:"مساحة ولي الأمر", items:[["أبنائي","/dashboard/guardian"],["موافقات الأنشطة","/dashboard/guardian"]] }
+    { label:"مساحة ولي الأمر", items:[["الأبناء والأنشطة","/dashboard/guardian"]] }
   ]
 };
 
