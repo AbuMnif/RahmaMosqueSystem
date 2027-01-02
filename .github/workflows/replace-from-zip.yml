@@ -47,11 +47,10 @@ jobs:
                       raise SystemExit(f"Unsafe ZIP path: {name}")
               z.extractall(target)
           PY
-          ROOT="$(find /tmp/awon-source -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-          if [ -z "$ROOT" ]; then
-            ROOT="/tmp/awon-source"
-          fi
-          test -f "$ROOT/package.json"
+          PACKAGE_JSON="$(find /tmp/awon-source -type f -name package.json -not -path '*/node_modules/*' -print -quit)"
+          test -n "$PACKAGE_JSON"
+          ROOT="$(dirname "$PACKAGE_JSON")"
+          echo "Project root found at: $ROOT"
           echo "SOURCE_ROOT=$ROOT" >> "$GITHUB_ENV"
 
       - name: Replace tracked project files
