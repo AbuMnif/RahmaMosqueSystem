@@ -62,13 +62,9 @@ body main .dashboard-welcome{background:linear-gradient(135deg,#0B5C37,#1FA463 6
 body main .dashboard-welcome h1{font-size:clamp(1.8rem,5vw,3rem)}
 body main .module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
 body main .module-card{display:flex;flex-direction:column;gap:12px;padding:22px;min-height:220px}
-body main .module-card:first-child{background:linear-gradient(160deg,#103B29,#06140E);color:#fff}
-body main .module-card:first-child :is(h3,p,a,span){color:#fff}
-body main .module-card:nth-child(2){background:linear-gradient(160deg,#C9F9D8,#ffffffb0)}
 .awn-tile-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#8BF0AD,#2FB872);color:#06301C;box-shadow:inset 0 1px 0 #ffffffaa,0 8px 18px #2fb87250}
 .awn-tile-icon svg{width:26px;height:26px}
 body main .module-card a{margin-top:auto;display:flex;justify-content:center;align-items:center;min-height:46px;border-radius:99px;background:#1d6b4514;text-decoration:none;font-weight:700}
-body main .module-card:first-child a{background:#ffffff24}
 body main .module-status{align-self:flex-start;position:static}
 body main .offline-dashboard-metrics>div{background:#ffffffb3;border:1px solid #1d6b4517;border-radius:18px;padding:12px}
 body main :is(.offline-dashboard-heading button,.de-save-row button,.awn-btn-primary,.login-card button[type=submit]){background:linear-gradient(135deg,#1FA463,#0E6B40);color:#fff;border:0;border-radius:99px}
@@ -123,4 +119,25 @@ body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wra
 body main input,body main select,body main textarea{font-size:16px;max-width:100%}
 }
 @media(prefers-reduced-motion:reduce){body main :is(article,section){animation:none}}
+/* ===== هيدر بصف واحد: القائمة مكان الشعار ===== */
+body .awn-appbar{background:linear-gradient(#f7fbf8 65%,#f7fbf800);padding-bottom:6px}
+body .awn-appbar .awn-appbar-inner{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;min-height:0;padding:8px}
+body .awn-appbar .awn-side-open{order:1;flex:0 0 44px;margin:0}
+body .awn-appbar .awn-appbar-title{order:2;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+body .awn-appbar .awn-appbar-user{order:3;flex:1 1 0;min-width:0;display:flex;justify-content:flex-end;align-items:center;gap:8px;border:0;margin:0;padding:0;width:auto}
+body .awn-appbar .awn-appbar-back{order:4;flex:0 0 auto;margin:0}
+body .awn-appbar .awn-appbar-actions{order:5;flex:0 0 auto;display:flex;gap:6px;margin:0;width:auto}
+body .awn-appbar .awn-appbar-actions button{width:auto;min-width:42px;height:42px;min-height:42px;padding:0 10px;margin:0}
+@media(max-width:720px){
+:root{--awn-header-h:76px}
+body .awn-appbar :is(.awn-appbar-meta,.awn-appbar-actions span,.awn-back-long,.awn-back-short){display:none}
+}
+/* ===== بطاقات الأقسام: لون واحد وحجم مدمج ===== */
+body main .module-grid .module-card{min-height:0;gap:8px;padding:18px;background:#fff;color:#10261A;border:1px solid #1d6b451f}
+body main .module-grid .module-card :is(h3,p){color:#10261A;margin:0}
+body main .module-grid .module-card p{color:#587064}
+body main .module-grid .module-card a{background:#0E6B40;color:#fff;border:0;margin-top:8px}
+.awn-tile-icon{width:46px;height:46px;border-radius:14px}
+/* إخفاء صورة المسجد من الواجهة فقط، وتبقى في المطبوعات */
+#awn-splash img,.awn-brand-loader img,body main:not(.new-student-page) img[src="/images/mosque-logo.jpg"]{display:none!important}
 }

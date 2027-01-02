@@ -276,7 +276,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
             const isAvailable = Boolean(href);
             return (
               <article className={`module-card ${isAvailable ? "module-card-active" : ""}`} key={title}>
-                <span className="module-status">{isAvailable ? "متاح" : previewMode && rawHref ? "خارج المعاينة" : "قريبًا"}</span>
+                {!isAvailable && <span className="module-status">{previewMode && rawHref ? "خارج المعاينة" : "قريبًا"}</span>}
                 <span className="awn-tile-icon"><Icon d={ICONS[rawHref] || ICONS["/dashboard"]} /></span>
                 <div className="module-card-title-row">
                   <h3>{title}</h3>

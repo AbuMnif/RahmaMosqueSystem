@@ -124,10 +124,6 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   return <header className="awn-appbar" dir="rtl">
     <div className="awn-appbar-inner">
       <SideNav role={profile?.role} />
-      <a className="awn-appbar-brand" href="/dashboard" aria-label="منظومة عَون — الصفحة الرئيسية">
-        <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" width="44" height="44" decoding="async" />
-        <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>
-      </a>
       {pageTitle && <span className="awn-appbar-title">{pageTitle}</span>}
       <div className="awn-appbar-user" aria-label="الحساب الحالي">
         <span className="awn-appbar-avatar" aria-hidden="true">{fullName.trim().charAt(0)}</span>
