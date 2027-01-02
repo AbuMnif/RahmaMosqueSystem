@@ -77,4 +77,50 @@ body main.login-page{display:grid;place-items:center;min-height:100vh;padding:20
 body main .login-card{width:min(430px,100%);padding:32px}
 body main .eq-bar{background:#0f2e21e6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
 @supports not (backdrop-filter:blur(1px)){body main :is(.module-card,.de-panel,.login-card){background-color:#fff}}
+/* ===== الهيدر العائم ===== */
+body .awn-appbar{background:transparent;border:0;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+body .awn-appbar-inner{position:relative;isolation:isolate;padding:8px 12px;flex-wrap:wrap}
+body .awn-appbar-inner::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:26px;background:#ffffffb8;-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid #fff;box-shadow:0 0 0 1px #1d6b4517,0 12px 32px #12563217}
+.awn-appbar-title{order:2;font-weight:700;font-size:1rem;padding:6px 14px;border-radius:99px;background:#E3F8EA;color:#0E6B40;white-space:nowrap}
+@media(max-width:600px){body .awn-appbar-brand>span{display:none}}
+/* ===== مربعات التحضير (العرض فقط) ===== */
+body main :is(.records-month-cell,.ta-month-cell){width:44px;height:44px;min-width:44px;display:inline-grid;place-items:center;font-size:0;border-radius:15px;border:1.5px dashed #9DBBAA;background:#F7FBF8;color:#9DBBAA;cursor:pointer;transition:transform .16s cubic-bezier(.3,1.6,.5,1),background-color .18s,box-shadow .18s}
+body main :is(.records-month-cell,.ta-month-cell)::after{content:"";width:6px;height:6px;border-radius:9px;background:currentColor}
+body main :is(.records-month-cell,.ta-month-cell):is(.is-present,.is-absent,.is-excused){border:0;color:#fff;animation:awn-mark .24s ease-out}
+body main :is(.records-month-cell,.ta-month-cell):is(.is-present,.is-absent,.is-excused)::after{width:22px;height:22px;border-radius:0;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+body main :is(.records-month-cell,.ta-month-cell).is-present{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 13l4 4L19 7'/%3E%3C/svg%3E");background:linear-gradient(145deg,#35C47C,#0E7A47);box-shadow:0 6px 14px #1fa46345}
+body main :is(.records-month-cell,.ta-month-cell).is-absent{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");background:linear-gradient(145deg,#E4685C,#A9352A);box-shadow:0 6px 14px #a9352a3d}
+body main :is(.records-month-cell,.ta-month-cell).is-excused{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E");background:linear-gradient(145deg,#E4C878,#A8842C);box-shadow:0 6px 14px #a8842c3d}
+body main :is(.records-month-cell,.ta-month-cell):active:not(:disabled){transform:scale(.88)}
+body main :is(.records-month-cell,.ta-month-cell):disabled{opacity:.55;cursor:default}
+body main :is(.records-month-table,.ta-month-book){border-collapse:separate;border-spacing:0}
+body main :is(.records-month-table,.ta-month-book) :is(td,th){padding:5px 3px;border:0;border-bottom:1px solid #1d6b4512;text-align:center}
+body main .records-month-student{min-width:130px;text-align:right;font-weight:700}
+@keyframes awn-mark{from{transform:scale(.7)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){body main :is(.records-month-cell,.ta-month-cell){animation:none!important}}
+/* ===== إدارة الطلاب ===== */
+body main.students-page :is(article,.students-summary-card,.students-list-heading){border-radius:24px;border-color:#fff;box-shadow:0 0 0 1px #1d6b4514,0 14px 34px #12563212}
+/* ===== مكوّنات موحدة لكل الأقسام ===== */
+body main :is(.awn-monitoring-tabs,.de-tabs,.guardian-child-tabs,.records-tabs,.awn-pm-tabs){display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:6px;border:0;border-radius:99px;background:#1d6b450f}
+body main :is(.awn-monitoring-tabs,.de-tabs,.guardian-child-tabs,.records-tabs,.awn-pm-tabs)>button{flex:1 0 auto;min-height:44px;padding:0 18px;border:0;border-radius:99px;background:transparent;color:#3F5A4B;white-space:nowrap}
+body main :is(.awn-monitoring-tabs,.de-tabs,.guardian-child-tabs,.records-tabs,.awn-pm-tabs)>button:is(.active,.is-active,[aria-selected=true]){background:#fff;color:#0E6B40;font-weight:700;box-shadow:0 4px 14px #1256321f}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper){overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%;border:1px solid #fff;border-radius:22px;background:#ffffffd9;box-shadow:0 0 0 1px #1d6b4514,0 14px 34px #12563212}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper) th{background:#EAF7EF;color:#0E4D30;padding:13px 12px;white-space:nowrap}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper) td{padding:12px;border-bottom:1px solid #1d6b4510}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper) tbody tr{transition:background-color .15s}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper) tbody tr:hover{background:#F1FBF4}
+body main :is(.guardian-badge,.guardian-module-status,.guardian-response-status,.module-status,.records-status,.role-pill,.ta-status,.de-pill,.awn-preview-badge){display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 12px;font-size:.8rem;font-weight:700}
+body main :is(.awn-monitoring-toolbar,.classes-search,.de-toolbar,.students-search,.ta-export-toolbar,.awn-search) input{min-height:48px;border-radius:99px;padding-inline:18px;border:1px solid #1d6b4524;background:#fff}
+body main :is(.activity-card-actions,.activity-export-actions,.activity-form-actions,.awn-actions,.awn-credentials-actions,.classes-form-actions,.classes-row-actions,.de-export-actions,.guardian-activity-actions,.new-student-actions,.records-actions,.registration-actions,.student-edit-actions,.student-row-actions){display:flex;flex-wrap:wrap;gap:8px}
+body main button{border-radius:14px;min-height:40px}
+body main :is(.classes-assignment-modal,.records-modal,.student-edit-modal){border-radius:26px;border:0;background:#fff;box-shadow:0 28px 70px #06150d47;max-height:90dvh;overflow:auto;animation:awn-pop .2s ease-out}
+body main :is(.activity-empty,.awn-empty,.awn-monitoring-empty,.classes-empty,.de-empty,.guardian-activity-empty,.records-analytics-empty,.records-empty,.students-empty,.ta-empty,.eq-none){text-align:center;padding:128px 20px 28px;border:1.5px dashed #1d6b4533;border-radius:26px;background:#ffffffb3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 90'%3E%3Ccircle cx='60' cy='46' r='42' fill='%23E3F8EA'/%3E%3Cpath d='m60 26 6 13 14 2-10 10 3 14-13-7-13 7 3-14-10-10 14-2z' fill='%23C9A959'/%3E%3C/svg%3E") center 16px/132px 99px no-repeat;color:#3F5A4B}
+body main :is(article,section){animation:awn-pop .28s ease-out backwards}
+@media(max-width:600px){
+body main :is(.awn-actions,.classes-form-actions,.new-student-actions,.registration-actions,.student-edit-actions,.records-actions,.activity-form-actions)>*{flex:1 1 140px;min-height:46px}
+body main :is(.classes-assignment-modal,.records-modal,.student-edit-modal){width:100%;border-radius:26px 26px 0 0}
+body main :is(.activity-table-wrap,.awn-monitoring-table-wrap,.classes-table-wrap,.de-table-wrap,.guardian-table-wrap,.records-table-wrap,.students-table-wrapper) :is(th,td){padding:10px 9px;font-size:.85rem}
+body main input,body main select,body main textarea{font-size:16px;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){body main :is(article,section){animation:none}}
 }

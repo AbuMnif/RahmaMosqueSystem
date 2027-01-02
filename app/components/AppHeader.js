@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import "./AppHeader.css";
 import SideNav from "./SideNav";
+import { modules, moduleLinks } from "../../lib/navModules";
 import { clearEducationalOfflineAccess } from "../../lib/educationalOfflineStore";
 import { useAppUI } from "./AppUIProvider";
 import { usePreview } from "./PreviewContext";
@@ -96,6 +97,8 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
   const fullName = user?.full_name || "مستخدم";
   const roleLabel = roleNames[user?.role] || "مستخدم";
 
+  const pageTitle = (modules[profile?.role] || []).find(([t]) => moduleLinks[t] === pathname)?.[0] || (pathname === "/dashboard" ? "الرئيسية" : "");
+
   async function logout() {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -125,6 +128,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
         <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" width="44" height="44" decoding="async" />
         <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>
       </a>
+      {pageTitle && <span className="awn-appbar-title">{pageTitle}</span>}
       <div className="awn-appbar-user" aria-label="الحساب الحالي">
         <span className="awn-appbar-avatar" aria-hidden="true">{fullName.trim().charAt(0)}</span>
         <span className="awn-appbar-meta"><strong title={fullName}>{fullName}</strong><small>{roleLabel}</small></span>

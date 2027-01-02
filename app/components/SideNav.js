@@ -8,7 +8,7 @@ export const ICONS = {
   "/dashboard": "M4 11 12 4l8 7v9h-5v-6H9v6H4Z",
   "/dashboard/students": "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 10c0-4 3-7 7-7s7 3 7 7M17 4a4 4 0 0 1 0 7m2 4c2 1 3 3 3 6",
   "/dashboard/classes": "M4 5h16v11H4ZM8 20h8m-4-4v4",
-  "/dashboard/educational-records": "M4 5a3 3 0 0 1 3-3h13v17H7a3 3 0 0 0-3 3Z",
+  "/dashboard/educational-records": "M6 3h12v18H6ZM9 8h6M9 12h6M9 16h3",
   "/dashboard/teacher-attendance": "M5 4h14v17H5ZM8 2v4m8-4v4M8 14l3 3 5-6",
   "/dashboard/activities": "M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2-5.6-3.2L6.4 20l1.3-6.2L3 9.5l6.3-.7Z",
   "/dashboard/accounts": "M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6Z",
