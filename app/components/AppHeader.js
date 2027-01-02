@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import "./AppHeader.css";
+import SideNav from "./SideNav";
 import { clearEducationalOfflineAccess } from "../../lib/educationalOfflineStore";
 import { useAppUI } from "./AppUIProvider";
 import { usePreview } from "./PreviewContext";
@@ -119,6 +120,7 @@ export default function AppHeader({ profile, backHref = "/dashboard", backLabel 
 
   return <header className="awn-appbar" dir="rtl">
     <div className="awn-appbar-inner">
+      <SideNav role={profile?.role} />
       <a className="awn-appbar-brand" href="/dashboard" aria-label="منظومة عَون — الصفحة الرئيسية">
         <img src="/images/mosque-logo.jpg" alt="شعار مسجد التراحم" width="44" height="44" decoding="async" />
         <span><strong>منظومة عَون</strong><small>مسجد التراحم</small></span>

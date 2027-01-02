@@ -2,6 +2,7 @@ import "./globals.css";
 import "./device-responsive.css";
 import "./ui.css";
 import "./design-system.css";
+import "./awn-theme.css";
 import RemoveOfflineSupport from "./components/RemoveOfflineSupport";
 import EducationalServiceWorker from "./components/EducationalServiceWorker";
 import AppUIProvider from "./components/AppUIProvider";
@@ -35,6 +36,7 @@ const splashGate = 'try{if(sessionStorage.getItem("awn-splash"))document.documen
 
 export default function RootLayout({ children }) {
   return <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" /></head>
     <body>
       <script dangerouslySetInnerHTML={{ __html: splashGate }} />
       <div id="awn-splash" aria-hidden="true">

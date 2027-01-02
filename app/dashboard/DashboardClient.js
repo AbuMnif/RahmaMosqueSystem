@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import AppHeader from "../components/AppHeader";
+import { ICONS, Icon } from "../components/SideNav";
 import { usePreview } from "../components/PreviewContext";
 import { CloseIcon } from "../components/ui/Icons";
 import { formatDateTime } from "../../lib/dates";
@@ -13,6 +14,7 @@ import {
   saveEducationalOfflineMeta,
   readEducationalOfflineMeta,
 } from "../../lib/educationalOfflineStore";
+import { modules, moduleLinks } from "../../lib/navModules";
 
 const roleNames = {
   admin: "مدير النظام",
@@ -20,56 +22,6 @@ const roleNames = {
   platform_supervisor: "مشرف المنصة",
   teacher: "المعلم",
   guardian: "ولي الأمر",
-};
-
-const modules = {
-  admin: [
-    ["إدارة الطلاب", "إضافة الطلاب وتحديث بياناتهم وربطهم بأولياء أمورهم"],
-    ["الحلقات والمعلمون", "تنظيم الحلقات وتوزيع المعلمين"],
-    ["السجلات التعليمية", "الحضور والحفظ والمراجعة والاختبارات"],
-    ["تحضير المعلمين", "تسجيل حضور المعلمين وغيابهم وإضافة الملاحظات"],
-    ["الأنشطة والموافقات", "إدارة الأنشطة وموافقات أولياء الأمور وتوقيعاتهم"],
-    ["إدارة الحسابات", "حسابات المعلمين وأولياء الأمور والصلاحيات"],
-    ["مركز المراقبة والتحليلات", "متابعة المتصلين والجلسات والزيارات والعمليات"],
-  ],
-  supervisor: [
-    ["متابعة الطلاب", "متابعة بيانات الطلاب وسجلاتهم التعليمية"],
-    ["السجلات التعليمية", "دفاتر التحضير والتقييم التربوي والحفظ والاختبارات"],
-    ["تحضير المعلمين", "تسجيل حضور المعلمين وغيابهم وإضافة الملاحظات"],
-    ["الأنشطة والموافقات", "متابعة الأنشطة وموافقات أولياء الأمور"],
-    ["التقارير", "متابعة الأداء والحضور والإنجاز"],
-  ],
-  platform_supervisor: [
-    ["إدارة الطلاب", "مشاهدة جميع الطلاب وملفاتهم وبيانات أولياء أمورهم"],
-    ["الحلقات والمعلمون", "مشاهدة الحلقات والمعلمين وتوزيعاتهم"],
-    ["السجلات التعليمية", "الاطلاع على الحضور والحفظ والمراجعة والاختبارات"],
-    ["الأنشطة والموافقات", "مشاهدة الأنشطة وموافقات أولياء الأمور"],
-    ["إدارة الحسابات", "مشاهدة حسابات المعلمين وأولياء الأمور"],
-    ["التقارير", "الاطلاع على التقارير ومؤشرات الأداء"],
-    ["مركز المراقبة والتحليلات", "متابعة المتصلين والجلسات والزيارات والعمليات"],
-  ],
-  teacher: [
-    ["إدارة الطلاب", "إضافة الطلاب وتحديث بياناتهم ونقلهم بين الحلقات وإدارة ملفاتهم"],
-    ["السجل التعليمي", "إدارة الحضور والحفظ والمراجعة والاختبارات وملاحظات طلاب حلقاتك"],
-  ],
-  guardian: [
-    ["أبنائي", "متابعة الحضور والحفظ والمراجعة والاختبارات وملاحظات المعلمين"],
-    ["موافقات الأنشطة", "مراجعة تفاصيل الأنشطة والموافقة أو الرفض بالتوقيع"],
-  ],
-};
-
-const moduleLinks = {
-  "إدارة الطلاب": "/dashboard/students",
-  "متابعة الطلاب": "/dashboard/students",
-  "الحلقات والمعلمون": "/dashboard/classes",
-  "السجلات التعليمية": "/dashboard/educational-records",
-  "تحضير المعلمين": "/dashboard/teacher-attendance",
-  "السجل التعليمي": "/dashboard/educational-records",
-  "أبنائي": "/dashboard/guardian",
-  "موافقات الأنشطة": "/dashboard/guardian",
-  "إدارة الحسابات": "/dashboard/accounts",
-  "الأنشطة والموافقات": "/dashboard/activities",
-  "مركز المراقبة والتحليلات": "/dashboard/monitoring",
 };
 
 const teacherAttendanceKey = id => `awn-teacher-attendance-v1:${id}`;
@@ -283,7 +235,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
       <div className="dashboard-content">
         <section className="dashboard-welcome">
           <div>
-            <span className="dashboard-kicker">مسجد التراحم</span>
+            <span className="dashboard-kicker" suppressHydrationWarning>{new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Riyadh" }).format(new Date())}</span>
             <h1>مرحبًا، {profile.full_name}</h1>
             <p>نسعد بوجودك في منظومة عَون الإدارية. اختر القسم الذي تريد الاطلاع عليه.</p>
             {isPlatformSupervisor && (
@@ -325,6 +277,7 @@ export default function DashboardClient({ profile, previewMode = false }) {
             return (
               <article className={`module-card ${isAvailable ? "module-card-active" : ""}`} key={title}>
                 <span className="module-status">{isAvailable ? "متاح" : previewMode && rawHref ? "خارج المعاينة" : "قريبًا"}</span>
+                <span className="awn-tile-icon"><Icon d={ICONS[rawHref] || ICONS["/dashboard"]} /></span>
                 <div className="module-card-title-row">
                   <h3>{title}</h3>
                   {profile.role === "guardian" && title === "موافقات الأنشطة" && unreadActivities > 0 && (

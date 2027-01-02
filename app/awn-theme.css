@@ -1,0 +1,80 @@
+/* هوية عَون: كل القواعد للشاشة فقط ومحصورة داخل main والشريط العلوي، حتى لا تتأثر ملفات PDF أو الطباعة */
+@media screen{
+body main,.awn-appbar{--green:#123D2B;--awn-green:#123D2B;--awn-green-700:#1D5A40;--awn-gold:#C9A959;--awn-line:#E8EAE3;--awn-radius:14px;--awn-radius-lg:22px;--awn-bg:#F6F5EF;--background:#F6F5EF;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif}
+body main :is(button,input,select,textarea),.awn-appbar button{font-family:inherit}
+body main{background:#F6F5EF;animation:awn-in .25s ease-out}
+body .awn-appbar{background:#0F2E21;border:0;color:#fff}
+body .awn-appbar :is(.awn-appbar-brand strong,.awn-appbar-brand small){color:#fff}
+body main :is(.de-panel,.module-card){border:0;border-radius:22px;box-shadow:0 1px 3px #0f2e2112}
+body main :is(input,select,textarea):focus{border-color:#1D5A40;box-shadow:0 0 0 4px #8be6a640;outline:0}
+body main button{transition:background-color .16s,box-shadow .16s,transform .1s}
+body main button:active:not(:disabled){transform:scale(.97)}
+body main .module-card{transition:transform .18s,box-shadow .18s}
+body main .module-card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #0f2e211f}
+body main .dashboard-welcome{background:radial-gradient(circle at 12% 0,#8be6a655,transparent 55%),#0F2E21;color:#fff;border-radius:26px;padding:28px}
+body main .dashboard-welcome :is(h1,p,span){color:#fff}
+body main .dashboard-welcome .role-pill{background:#C9A959;color:#0F2E21}
+body main table thead th{background:#EDF2EA;color:#123D2B}
+body main tbody tr:hover td{background:#F2F8F0}
+@keyframes awn-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){body main,body main *{animation:none!important;transition:none!important}}
+.awn-side-open{order:0;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:12px;background:#ffffff14;color:#fff}
+.awn-side{position:fixed;inset:0 0 0 auto;width:272px;transform:translateX(105%);visibility:hidden;transition:transform .22s,width .2s,visibility .22s;z-index:90;background:#0F2E21;padding:calc(14px + env(safe-area-inset-top,0px)) 12px 14px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;direction:rtl}
+.awn-side.is-open{transform:none;visibility:visible}
+.awn-side :is(a,button){display:flex;align-items:center;gap:12px;min-height:46px;padding:0 13px;border:0;border-radius:14px;background:none;color:#CFE0D5;text-decoration:none;flex:0 0 auto;white-space:nowrap}
+.awn-side a:hover{background:#ffffff12}.awn-side a[aria-current=page]{background:#8BE6A6;color:#0F2E21;font-weight:700}
+.awn-side-shade{position:fixed;inset:0;background:#08170f80;z-index:80}
+@media(min-width:1100px){
+.awn-side-open,.awn-side-shade{display:none}
+.awn-side{transform:none;visibility:visible;width:248px}
+.awn-side.is-mini{width:76px}.awn-side.is-mini span{display:none}
+body:has(.awn-side){padding-right:248px}body:has(.awn-side.is-mini){padding-right:76px}
+}
+/* النوافذ والإشعارات */
+.awn-dialog-backdrop,body main .records-modal-backdrop{background:#08170f8c;backdrop-filter:blur(3px)}
+.awn-dialog,body main .records-modal{border-radius:24px;border:0;box-shadow:0 24px 60px #08170f40;animation:awn-pop .2s ease-out}
+.awn-toast,body main .records-toast{border-radius:16px;box-shadow:0 12px 32px #08170f2e;animation:awn-pop .2s ease-out}
+/* التحميل */
+.awn-skeleton{background:linear-gradient(90deg,#E6EBE3 25%,#F4F6F1 50%,#E6EBE3 75%);background-size:200% 100%;animation:awn-shine 1.3s linear infinite}
+body main .awn-skeleton-card,body main .awn-skeleton-table{border:0;border-radius:20px;background:#fff}
+/* الدفاتر */
+body main :is(.records-month-wrap,.ta-month-book){background:#fff;border-radius:20px;overflow:auto}
+body main :is(.records-month-table,.ta-month-book) th.is-today{background:#C9A959;color:#0F2E21}
+body main .records-month-student{position:sticky;right:0;background:#fff;z-index:1}
+body main :is(.records-month-cell,.ta-month-cell){border-radius:10px}
+body main :is(.records-month-cell,.ta-month-cell).is-present{background:#17603F;color:#fff}
+body main :is(.records-month-cell,.ta-month-cell).is-absent{background:#9A3025;color:#fff}
+body main .records-month-cell.is-excused{background:#52616B;color:#fff}
+@keyframes awn-pop{from{opacity:0;translate:0 8px}to{opacity:1}}
+@keyframes awn-shine{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.awn-side,.awn-dialog,.awn-toast,.awn-skeleton{animation:none!important;transition:none!important}}
+/* ===== الزجاج الأبيض والأخضر ===== */
+body:has(main){background:radial-gradient(520px 420px at 92% 8%,#7CF0A066,transparent 70%),radial-gradient(600px 500px at 4% 55%,#34C77B3d,transparent 70%),radial-gradient(520px 420px at 60% 105%,#B8F5C766,transparent 70%),#fff;background-attachment:fixed;min-height:100vh}
+body main,body main:is(*){background:transparent}
+body main :is(.module-card,.offline-dashboard-card,.de-panel,.records-panel,.records-analytics-card,.records-attendance-panel,.ta-panel,.awn-card,.activity-form-card,.guardian-panel,.guardian-activity-card,.guardian-profile-card,.students-summary-card,.registration-card,.program-card,.login-card,.eq-student){background:linear-gradient(145deg,#ffffffc7,#ffffff73);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border:1px solid #fff;border-radius:28px;box-shadow:inset 0 1px 0 #fff,0 0 0 1px #1d6b4514,0 18px 44px #12563214}
+body .awn-appbar{background:#ffffffa8;border-bottom:1px solid #1d6b4514;color:#0F2E21;box-shadow:none}
+body .awn-appbar :is(.awn-appbar-brand strong,.awn-appbar-brand small){color:#0F2E21}
+body .awn-side-open{background:#E3F8EA;color:#0F2E21}
+body .awn-side{background:#fffffff0;border-left:1px solid #1d6b4517;box-shadow:0 0 40px #12563214}
+body .awn-side :is(a,button){color:#3F5A4B}body .awn-side a:hover{background:#EAF8EF}
+body .awn-side a[aria-current=page]{background:linear-gradient(135deg,#1FA463,#0E6B40);color:#fff;box-shadow:0 8px 20px #1fa46355}
+body main .dashboard-welcome{background:linear-gradient(135deg,#0B5C37,#1FA463 60%,#7CE3A0);border-radius:32px;padding:clamp(24px,4vw,44px);min-height:190px;box-shadow:0 24px 50px #1fa46340}
+body main .dashboard-welcome h1{font-size:clamp(1.8rem,5vw,3rem)}
+body main .module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:18px}
+body main .module-card{display:flex;flex-direction:column;gap:12px;padding:22px;min-height:220px}
+body main .module-card:first-child{background:linear-gradient(160deg,#103B29,#06140E);color:#fff}
+body main .module-card:first-child :is(h3,p,a,span){color:#fff}
+body main .module-card:nth-child(2){background:linear-gradient(160deg,#C9F9D8,#ffffffb0)}
+.awn-tile-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#8BF0AD,#2FB872);color:#06301C;box-shadow:inset 0 1px 0 #ffffffaa,0 8px 18px #2fb87250}
+.awn-tile-icon svg{width:26px;height:26px}
+body main .module-card a{margin-top:auto;display:flex;justify-content:center;align-items:center;min-height:46px;border-radius:99px;background:#1d6b4514;text-decoration:none;font-weight:700}
+body main .module-card:first-child a{background:#ffffff24}
+body main .module-status{align-self:flex-start;position:static}
+body main .offline-dashboard-metrics>div{background:#ffffffb3;border:1px solid #1d6b4517;border-radius:18px;padding:12px}
+body main :is(.offline-dashboard-heading button,.de-save-row button,.awn-btn-primary,.login-card button[type=submit]){background:linear-gradient(135deg,#1FA463,#0E6B40);color:#fff;border:0;border-radius:99px}
+body main :is(input,select,textarea){border-radius:16px;background-color:#ffffffd9}
+body main.login-page{display:grid;place-items:center;min-height:100vh;padding:20px}
+body main .login-card{width:min(430px,100%);padding:32px}
+body main .eq-bar{background:#0f2e21e6;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+@supports not (backdrop-filter:blur(1px)){body main :is(.module-card,.de-panel,.login-card){background-color:#fff}}
+}
