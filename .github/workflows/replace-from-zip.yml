@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - "awn-v1.5.7-final.zip"
+      - "awn-v1.5.7-header-cards.zip"
       - ".github/workflows/replace-from-zip.yml"
   workflow_dispatch:
 
@@ -30,12 +30,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f awn-v1.5.7-final.zip
+          test -f awn-v1.5.7-header-cards.zip
           mkdir -p /tmp/awon-source
           python - <<'PY'
           import zipfile
           from pathlib import PurePosixPath
-          archive = "awn-v1.5.7-final.zip"
+          archive = "awn-v1.5.7-header-cards.zip"
           target = "/tmp/awon-source"
           with zipfile.ZipFile(archive) as z:
               bad = z.testzip()
@@ -61,7 +61,7 @@ jobs:
             --exclude='.git/' \
             --exclude='.github/workflows/' \
             "$SOURCE_ROOT/" ./
-          rm -f awn-v1.5.7-final.zip
+          rm -f awn-v1.5.7-header-cards.zip
 
       - name: Commit complete replacement
         shell: bash
@@ -74,5 +74,5 @@ jobs:
             echo "No repository changes to commit."
             exit 0
           fi
-          git commit -m "Replace project with awn-v1.5.7-final ZIP release"
+          git commit -m "Replace project with awn-v1.5.7-header-cards ZIP release"
           git push origin HEAD:main
